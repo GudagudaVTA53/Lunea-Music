@@ -38,6 +38,11 @@ internal class GeminiEngine(slots: List<KeySlot>, settings: AiSettings) : AiEngi
         return out
     }
 
+    override fun hurry(body: JSONObject) {
+        val config = body.optJSONObject("generationConfig") ?: json().also { body.put("generationConfig", it) }
+        config.put("thinkingConfig", json().put("thinkingLevel", "MINIMAL"))
+    }
+
     override fun pingBody(model: String): JSONObject = json()
         .put("contents", JSONArray().put(content(AiTurn(fromUser = true, text = "ping"))))
         .put("generationConfig", json().put("maxOutputTokens", 1))
@@ -82,6 +87,10 @@ internal class ResponsesEngine(vendor: AiVendor, private val base: String, slots
         val out = json().put("model", model).put("input", input).put("store", false).put("text", json().put("format", format))
         if (request.web) out.put("tools", JSONArray().put(json().put("type", "web_search")))
         return out
+    }
+
+    override fun hurry(body: JSONObject) {
+        body.put("reasoning", json().put("effort", "low"))
     }
 
     override fun pingBody(model: String): JSONObject = json()

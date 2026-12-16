@@ -1,14 +1,20 @@
 package com.nghenhac.app.data.ai
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
 import kotlin.concurrent.thread
 import kotlin.coroutines.resume
@@ -34,6 +40,9 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
     /** Câu hỏi ngắn nhất, để biết còn lượt hay không. */
     protected abstract fun pingBody(model: String): JSONObject
 
+    /** Thêm vào yêu cầu phần bảo model nghĩ ít cho nhanh. Model không nhận thì gửi lại yêu cầu thường. */
+    protected open fun hurry(body: JSONObject) = Unit
+
     /** Câu trả lời mới được nửa chừng thì trả về yêu cầu kế tiếp, null = đã xong. */
     protected open fun next(sent: JSONObject, reply: JSONObject): JSONObject? = null
 
@@ -50,11 +59,20 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
         return listOfNotNull(model, lighterModel()).flatMap { model -> filled.map { it to model } }
     }
 
-    /** Model khác rẻ bằng hoặc rẻ hơn model đang chọn. */
-    private fun lighterModel(): String? {
+    /** Thứ tự thử cho việc gấp: đổi model trước rồi mới đổi khóa, vì máy chủ bận là bận theo model. */
+    private fun quickChoices(): List<Pair<KeySlot, String>> {
+        val models = listOf(model) + lighterModels().take(QUICK_MODELS - 1)
+        return slots.filter { it.filled }.flatMap { slot -> models.map { slot to it } }
+    }
+
+    private fun lighterModel(): String? = lighterModels().firstOrNull()
+
+    /** Các model khác rẻ bằng hoặc rẻ hơn model đang chọn, rẻ nhất đứng trước, bản thử nghiệm và tên gọi chung đứng sau. */
+    private fun lighterModels(): List<String> {
         fun tier(name: String) = vendor.cheapWords.indexOfFirst { it in name }.let { if (it < 0) vendor.cheapWords.size else it }
         val limit = tier(model).coerceAtMost(vendor.cheapWords.lastIndex)
-        return settings.state.value.models[vendor].orEmpty().filter { it != model && tier(it) <= limit }.minByOrNull(::tier)
+        return settings.state.value.models[vendor].orEmpty().filter { it != model && tier(it) <= limit }
+            .sortedWith(compareBy({ tier(it) }, { name -> UNSURE.any { it in name } }))
     }
 
     /**
@@ -62,6 +80,7 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
      * @param patient true: không còn nhà nào khác, nên khi quá tải thì đợi rồi thử lại.
      */
     suspend fun ask(request: AiRequest, patient: Boolean): AiReply {
+        if (request.quick) return race(request)
         val choices = choices()
         if (choices.isEmpty()) throw trouble(AiTrouble.KEY)
         var last: AiException? = null
@@ -82,20 +101,61 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
         return send(slot, model, request, patient)
     }
 
+    /** Hỏi một model, lỗi thì hỏi ngay model kế tiếp, chậm thì hỏi thêm model kế tiếp. Ai trả lời trước thì lấy. */
+    private suspend fun race(request: AiRequest): AiReply = coroutineScope {
+        val all = quickChoices()
+        if (all.isEmpty()) throw trouble(AiTrouble.KEY)
+        val queue = ArrayDeque(all.filter { (slot, model) -> slot.restLeftMs(model) == 0L })
+        if (queue.isEmpty()) throw trouble(all.minBy { (slot, model) -> slot.restLeftMs(model) }.let { (slot, model) -> slot.trouble(model) } ?: AiTrouble.BUSY)
+        val replies = Channel<Result<AiReply>>(Channel.UNLIMITED)
+        var running = 0
+        var last: AiException? = null
+        var won: AiReply? = null
+        try {
+            while (won == null) {
+                if (running < QUICK_AT_ONCE) queue.removeFirstOrNull()?.let { (slot, model) ->
+                    running++
+                    launch {
+                        replies.send(
+                            try {
+                                Result.success(send(slot, model, request, patient = false))
+                            } catch (e: AiException) {
+                                Result.failure(e)
+                            },
+                        )
+                    }
+                }
+                if (running == 0) throw last ?: trouble(AiTrouble.BUSY)
+                val more = queue.isNotEmpty() && running < QUICK_AT_ONCE
+                val reply = (if (more) withTimeoutOrNull(QUICK_STEP_MS) { replies.receive() } else replies.receive()) ?: continue
+                running--
+                won = reply.getOrNull()
+                last = reply.exceptionOrNull() as? AiException
+                if (last?.trouble == AiTrouble.NETWORK) throw last
+            }
+            won
+        } finally {
+            coroutineContext.cancelChildren()
+        }
+    }
+
     private suspend fun send(slot: KeySlot, firstModel: String, request: AiRequest, patient: Boolean): AiReply {
         val key = slot.store.load() ?: throw trouble(AiTrouble.KEY)
         var model = firstModel
         var pickedAgain = false
-        var sent = body(request, model)
+        var hurried = request.quick
+        fun write() = body(request, model).also { if (hurried) hurry(it) }
+        var sent = write()
         var attempt = 0
         var rounds = 0
         while (true) {
             attempt++
-            if (!slot.awaitTurn(model, if (patient) MAX_WAIT_MS else 0L)) throw trouble(slot.trouble(model) ?: AiTrouble.BUSY)
+            if (!slot.awaitTurn(model, if (patient) MAX_WAIT_MS else 0L, if (request.quick) 0L else MAX_WAIT_MS)) throw trouble(slot.trouble(model) ?: AiTrouble.BUSY)
             val reply = try {
-                post(key, askUrl(model), sent.toString().toByteArray(), slow = request.web || request.hasAudio)
-            } catch (_: IOException) {
-                if (attempt <= NETWORK_RETRIES) {
+                post(key, askUrl(model), sent.toString().toByteArray(), timeoutOf(request))
+            } catch (e: IOException) {
+                if (request.quick && e is SocketTimeoutException) throw trouble(AiTrouble.SLOW)
+                if (!request.quick && attempt <= NETWORK_RETRIES) {
                     delay(RETRY_PAUSE_MS)
                     continue
                 }
@@ -122,15 +182,24 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
                     if (!patient || attempt > BUSY_RETRIES) throw trouble(kind)
                 }
                 AiTrouble.SERVER -> {
-                    if (attempt > if (patient) BUSY_RETRIES else 1) throw trouble(kind)
+                    val retries = if (patient) BUSY_RETRIES else if (request.quick) 0 else 1
+                    if (attempt > retries) {
+                        if (request.quick) slot.rest(SERVER_REST_MS, kind, model)
+                        throw trouble(kind)
+                    }
                     delay(RETRY_PAUSE_MS * attempt)
                 }
                 AiTrouble.MODEL -> {
                     // Model bị gỡ: tự chọn model rẻ khác trong danh sách hiện có rồi gửi lại.
-                    if (pickedAgain) throw trouble(kind)
+                    if (pickedAgain || (request.quick && model != this.model)) throw trouble(kind)
                     pickedAgain = true
                     model = pickAgain(key, model) ?: throw trouble(kind)
-                    sent = body(request, model)
+                    sent = write()
+                }
+                AiTrouble.REQUEST -> {
+                    if (!hurried) throw trouble(kind)
+                    hurried = false
+                    sent = write()
                 }
                 else -> {
                     if (kind == AiTrouble.MONEY || kind == AiTrouble.DAILY) slot.rest(LONG_REST_MS, kind, model)
@@ -139,6 +208,12 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
                 }
             }
         }
+    }
+
+    private fun timeoutOf(request: AiRequest) = when {
+        request.quick -> QUICK_TIMEOUT_MS
+        request.web || request.hasAudio -> SLOW_TIMEOUT_MS
+        else -> READ_TIMEOUT_MS
     }
 
     private fun parse(json: JSONObject, model: String): AiReply = try {
@@ -160,12 +235,12 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
     suspend fun checkKey(slot: KeySlot, withQuota: Boolean): KeyCheck {
         val key = slot.store.load() ?: return KeyCheck(KeyCheck.State.BAD, "Chưa có khóa")
         return try {
-            val reply = request(key, modelsUrl, null, slow = false)
+            val reply = request(key, modelsUrl, null, READ_TIMEOUT_MS)
             if (reply.code != 200) return describe(reply)
             useModels(reply.body)
             slot.unblock()
             if (!withQuota) return GOOD
-            val ping = post(key, askUrl(model), pingBody(model).toString().toByteArray(), slow = false)
+            val ping = post(key, askUrl(model), pingBody(model).toString().toByteArray(), READ_TIMEOUT_MS)
             if (ping.code == 429) slot.rest(ping.retryAfterMs ?: DEFAULT_BUSY_MS, troubleOf(ping), model)
             if (ping.code == 200) {
                 slot.forgetTrouble()
@@ -177,7 +252,7 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
     }
 
     private suspend fun pickAgain(key: String, missing: String): String? = try {
-        val reply = request(key, modelsUrl, null, slow = false)
+        val reply = request(key, modelsUrl, null, READ_TIMEOUT_MS)
         if (reply.code == 200) useModels(reply.body, missing)
         model.takeIf { it != missing }
     } catch (_: IOException) {
@@ -223,6 +298,7 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
         AiTrouble.BUSY -> "Đang chạm giới hạn lượt"
         AiTrouble.MODEL -> "Không tìm thấy model"
         AiTrouble.SERVER -> "Máy chủ đang bận"
+        AiTrouble.SLOW -> "Trả lời quá lâu"
         AiTrouble.REQUEST -> "Yêu cầu bị từ chối"
         AiTrouble.NETWORK -> "Không có mạng"
         AiTrouble.ANSWER -> "Câu trả lời không đọc được"
@@ -245,16 +321,16 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
 
     private class Reply(val code: Int, val body: String, val retryAfterMs: Long?)
 
-    private suspend fun post(key: String, url: String, body: ByteArray, slow: Boolean) = request(key, url, body, slow)
+    private suspend fun post(key: String, url: String, body: ByteArray, timeoutMs: Int) = request(key, url, body, timeoutMs)
 
-    private suspend fun request(key: String, url: String, body: ByteArray?, slow: Boolean): Reply = withContext(Dispatchers.IO) {
+    private suspend fun request(key: String, url: String, body: ByteArray?, timeoutMs: Int): Reply = withContext(Dispatchers.IO) {
         val connection = URL(url).openConnection() as HttpURLConnection
         suspendCancellableCoroutine { cont ->
             // Bấm Dừng thì ngắt kết nối ngay. Ngắt ở luồng riêng vì có thể đang ở luồng chính.
             cont.invokeOnCancellation { thread { runCatching { connection.disconnect() } } }
             try {
-                connection.connectTimeout = CONNECT_TIMEOUT_MS
-                connection.readTimeout = if (slow) SLOW_TIMEOUT_MS else READ_TIMEOUT_MS
+                connection.connectTimeout = minOf(CONNECT_TIMEOUT_MS, timeoutMs)
+                connection.readTimeout = timeoutMs
                 headers(key).forEach(connection::setRequestProperty)
                 if (body != null) {
                     connection.requestMethod = "POST"
@@ -289,6 +365,13 @@ abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private 
         )
         const val CONNECT_TIMEOUT_MS = 30_000
         const val READ_TIMEOUT_MS = 90_000
+        /** Tên model bản thử nghiệm, hoặc tên gọi chung trỏ tới một model khác trong danh sách. */
+        val UNSURE = listOf("preview", "latest")
+        const val QUICK_MODELS = 4
+        const val QUICK_AT_ONCE = 3
+        const val QUICK_STEP_MS = 4_000L
+        const val SERVER_REST_MS = 30_000L
+        const val QUICK_TIMEOUT_MS = 20_000
         const val SLOW_TIMEOUT_MS = 180_000
         const val RETRY_PAUSE_MS = 2_000L
         const val NETWORK_RETRIES = 1

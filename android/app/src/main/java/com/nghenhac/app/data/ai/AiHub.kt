@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class AiPrefs(
     /** Nhà đứng trước được hỏi trước, lỗi thì sang nhà kế tiếp. */
@@ -94,8 +95,12 @@ class AiHub(context: Context, scope: CoroutineScope) {
 
     val canHear: Boolean get() = usable(settings.state.value).any { it.vendor.hearsAudio }
 
-    /** Hỏi AI. Lỗi ở mọi nhà thì báo lỗi của nhà cuối cùng đã thử. */
-    suspend fun ask(request: AiRequest): AiReply {
+    /** Hỏi AI. Lỗi ở mọi nhà thì báo lỗi của nhà cuối cùng đã thử. Việc gấp thì cả lượt hỏi có hạn giờ. */
+    suspend fun ask(request: AiRequest): AiReply =
+        if (!request.quick) askAll(request)
+        else withTimeoutOrNull(QUICK_MS) { askAll(request) } ?: throw AiException("AI trả lời quá lâu", AiTrouble.SLOW)
+
+    private suspend fun askAll(request: AiRequest): AiReply {
         val all = usable(settings.state.value)
         if (all.isEmpty()) throw AiException("Chưa có khóa AI")
         val able = all.filter { !request.hasAudio || it.vendor.hearsAudio }
@@ -105,7 +110,7 @@ class AiHub(context: Context, scope: CoroutineScope) {
         val queue = able.filter { it.restLeftMs == 0L }.ifEmpty { listOf(able.minBy { it.restLeftMs }) }
         for (engine in queue) {
             try {
-                return engine.ask(request, patient = queue.size == 1)
+                return engine.ask(request, patient = queue.size == 1 && !request.quick)
             } catch (e: AiException) {
                 if (e.onlyThisRequest) throw e
                 last = e
@@ -177,6 +182,7 @@ class AiHub(context: Context, scope: CoroutineScope) {
 
     companion object {
         const val MAX_KEYS = 5
+        private const val QUICK_MS = 40_000L
         private const val KEEP_MS = 5 * 60_000L
     }
 }

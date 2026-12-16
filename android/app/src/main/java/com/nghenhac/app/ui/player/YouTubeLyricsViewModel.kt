@@ -66,12 +66,11 @@ class YouTubeLyricsViewModel(private val app: AppContainer) : ViewModel() {
             emit(YouTubeLyricsState(work = LyricsWork(message = "Chưa có lời")))
             return@flow
         }
-        val working = LyricsWork(busy = "Đang dịch")
-        if (wanted.isNotEmpty()) emit(YouTubeLyricsState(lyrics, working))
+        if (wanted.isNotEmpty()) emit(YouTubeLyricsState(lyrics, LyricsWork(busy = "Đang dịch")))
         val message = app.lyricsReader.fill(lyrics, song.name, wanted) {
             lyrics = it
             app.youTubeLyricsStore.save(song.id, it)
-            emit(YouTubeLyricsState(it, working))
+            emit(YouTubeLyricsState(it, LyricsWork(busy = if (it.translated != null) "AI đang dịch" else "Đang dịch")))
         }
         emit(YouTubeLyricsState(lyrics, LyricsWork(message = message)))
     }

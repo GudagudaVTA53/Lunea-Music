@@ -25,6 +25,8 @@ Mỗi nhà thường chỉ cần một khóa. Muốn thêm thì bấm **Thêm kh
 2. Hết khóa: thử lại với model rẻ bằng hoặc rẻ hơn của cùng nhà, nếu có.
 3. Vẫn không được: sang nhà AI kế tiếp. Không còn nhà nào thì đợi hết thời gian nghỉ (tối đa 2 phút) rồi thử lại.
 
+Riêng Vietsub thì không đợi: model bận thì hỏi ngay model rẻ khác, quá 4 giây chưa trả lời thì hỏi thêm một model nữa và lấy bản xong trước. Quá 40 giây thì dừng và báo lý do.
+
 Dùng nhiều khóa để vượt giới hạn có thể trái điều khoản của nhà cung cấp.
 Gemini tính giới hạn theo project, nên nhiều khóa trong cùng một project vẫn chung một hạn mức ([tài liệu của Google](https://ai.google.dev/gemini-api/docs/rate-limits)).
 

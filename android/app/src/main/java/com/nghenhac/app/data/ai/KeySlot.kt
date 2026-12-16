@@ -24,10 +24,10 @@ class KeySlot(val store: ApiKeyStore, private val requestsPerMinute: Int) {
 
     fun trouble(model: String): AiTrouble? = rest(model)?.trouble
 
-    /** Hết lượt thì chỉ [model] đó nghỉ, khóa hỏng hay hết tiền thì nghỉ cả khóa. */
+    /** Hết lượt hay máy chủ bận thì chỉ [model] đó nghỉ, khóa hỏng hay hết tiền thì nghỉ cả khóa. */
     @Synchronized
     fun rest(ms: Long, trouble: AiTrouble, model: String) {
-        val where = if (trouble == AiTrouble.BUSY || trouble == AiTrouble.DAILY) model else ALL
+        val where = if (trouble == AiTrouble.BUSY || trouble == AiTrouble.DAILY || trouble == AiTrouble.SERVER) model else ALL
         val until = SystemClock.elapsedRealtime() + ms.coerceAtLeast(1_000)
         rests = rests + (where to Rest(maxOf(until, rests[where]?.until ?: 0L), trouble))
     }
@@ -46,9 +46,9 @@ class KeySlot(val store: ApiKeyStore, private val requestsPerMinute: Int) {
 
     /**
      * Chờ tới lượt: không quá số lượt cho phép trong 60 giây.
-     * @return false nếu khóa phải nghỉ lâu hơn [maxRestMs].
+     * @return false nếu khóa phải nghỉ lâu hơn [maxRestMs], hoặc phải chờ lượt lâu hơn [maxTurnMs].
      */
-    suspend fun awaitTurn(model: String, maxRestMs: Long): Boolean {
+    suspend fun awaitTurn(model: String, maxRestMs: Long, maxTurnMs: Long = MINUTE_MS): Boolean {
         while (true) {
             if (restLeftMs(model) > maxRestMs) return false
             val wait = lock.withLock {
@@ -60,6 +60,7 @@ class KeySlot(val store: ApiKeyStore, private val requestsPerMinute: Int) {
                 w
             }
             if (wait <= 0) return true
+            if (wait > maxOf(maxRestMs, maxTurnMs)) return false
             delay(wait)
         }
     }

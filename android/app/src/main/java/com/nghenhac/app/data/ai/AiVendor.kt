@@ -36,6 +36,8 @@ class AiRequest(
     val schema: JSONObject,
     /** Cho AI tra web trước khi trả lời. */
     val web: Boolean = false,
+    /** Người dùng đang ngồi chờ: bảo AI nghĩ ít, chậm hay bận thì chuyển ngay chứ không đợi. */
+    val quick: Boolean = false,
 ) {
     val hasAudio: Boolean get() = turns.any { it.wav != null }
 }
@@ -51,7 +53,7 @@ class AiReply(
 )
 
 /** Loại lỗi, để biết có nên chuyển sang nhà khác không và nghỉ bao lâu. */
-enum class AiTrouble { KEY, BLOCKED, MONEY, DAILY, BUSY, MODEL, SERVER, REQUEST, NETWORK, ANSWER, SETUP }
+enum class AiTrouble { KEY, BLOCKED, MONEY, DAILY, BUSY, MODEL, SERVER, SLOW, REQUEST, NETWORK, ANSWER, SETUP }
 
 /** Lỗi khi gọi AI. [message] là câu ngắn hiện thẳng cho người dùng. */
 class AiException(override val message: String, val trouble: AiTrouble = AiTrouble.SETUP) : Exception(message) {

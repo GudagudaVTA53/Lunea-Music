@@ -1,5 +1,9 @@
 # Lịch sử cập nhật
 
+## v1.2 (16/12/2026)
+- Vietsub nhanh hơn: hiện bản Google Dịch trước, AI dịch song song rồi thay vào.
+- Model AI bận hoặc chậm thì tự hỏi sang model khác đang rảnh, quá lâu thì dừng và báo lý do.
+
 ## v1.1 (16/12/2026)
 - Thêm khóa dự phòng cho mỗi AI, khóa đang dùng hết lượt hoặc máy chủ bận thì tự đổi sang khóa kế tiếp.
 - Hết khóa thì tự thử model nhẹ hơn, rồi mới chuyển sang AI khác.

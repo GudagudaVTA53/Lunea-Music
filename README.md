@@ -21,7 +21,7 @@ Nghe nhạc trong máy và YouTube Music, **dịch lời bài hát sang tiếng 
 </p>
 
 <p align="center">
-  Phiên bản hiện tại: <b>v1.1</b> · Android 8.0 trở lên · <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases">Các bản khác</a>
+  Phiên bản hiện tại: <b>v1.2</b> · Android 8.0 trở lên · <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases">Các bản khác</a>
 </p>
 
 Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy có thể hỏi quyền cài app từ nguồn này, bấm Cho phép.

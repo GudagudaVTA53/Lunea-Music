@@ -6,6 +6,9 @@ import com.nghenhac.app.data.ai.AiPrompts
 import com.nghenhac.app.data.ai.AiRequest
 import com.nghenhac.app.data.ai.AiTurn
 import com.nghenhac.app.data.ai.cleanText
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -23,48 +26,53 @@ fun usefulExtras(lines: List<String>): Set<LyricsExtra> = buildSet {
 
 /**
  * Điền Vietsub và phiên âm Latin cho lời.
- * Vietsub: AI dịch cả bài một lượt theo thứ tự nhà trong Cài đặt, không được mới dùng Google Dịch vì Google dịch sát chữ.
+ * Vietsub: hiện ngay bản của Google Dịch để khỏi chờ, AI dịch cả bài một lượt song song rồi thay vào vì Google dịch sát chữ.
  * Phiên âm: Google Dịch, không được thì máy tự đọc.
  */
 class LyricsReader(private val net: Net, private val hub: AiHub) {
 
     /**
-     * Làm những phần trong [wanted] còn thiếu. Mỗi phần xong thì gọi [onStep], phiên âm trước vì nhanh hơn.
+     * Làm những phần trong [wanted] còn thiếu. Mỗi phần xong thì gọi [onStep].
      * @param song tên bài và ca sĩ, để AI hiểu đúng ý bài. @return câu báo, null = ổn.
      */
-    suspend fun fill(lyrics: SavedLyrics, song: String, wanted: Set<LyricsExtra>, onStep: suspend (SavedLyrics) -> Unit): String? {
+    suspend fun fill(lyrics: SavedLyrics, song: String, wanted: Set<LyricsExtra>, onStep: suspend (SavedLyrics) -> Unit): String? = coroutineScope {
         val lines = Lrc.parse(lyrics.content).map { it.text }
         val todo = wanted intersect usefulExtras(lines)
+        val romanize = LyricsExtra.ROMANIZE in todo && lyrics.romanized == null
+        val translate = LyricsExtra.TRANSLATE in todo && lyrics.translated == null
+        // Bản của Google lưu từ trước thì nhờ AI dịch lại cho hay hơn.
+        val better = LyricsExtra.TRANSLATE in todo && hub.ready.value && (translate || lyrics.translatedBy == GOOGLE)
+        val ai = if (!better) null else async {
+            try {
+                Result.success(byAi(lines, song, LyricsExtra.TRANSLATE))
+            } catch (e: AiException) {
+                Result.failure(e)
+            }
+        }
         var now = lyrics
         var message: String? = null
-        if (LyricsExtra.ROMANIZE in todo && now.romanized == null) {
+        if (romanize || translate) {
             val google = try {
-                byGoogle(lines).second
-            } catch (_: IOException) {
+                withTimeoutOrNull(GOOGLE_MS) { byGoogle(lines) }
+            } catch (e: IOException) {
+                message = if (e is HttpFailure) "Chưa dịch được" else "Không có mạng"
                 null
             }
-            now = now.copy(romanized = google ?: byDevice(lines), romanizedBy = if (google != null) GOOGLE else DEVICE)
-            onStep(now)
+            if (google == null && message == null) message = "Google Dịch trả lời quá lâu"
+            if (romanize) now = now.copy(romanized = google?.second ?: byDevice(lines), romanizedBy = if (google != null) GOOGLE else DEVICE)
+            if (translate && google != null) now = now.copy(translated = google.first, translatedBy = GOOGLE)
+            if (now != lyrics) onStep(now)
         }
-        if (LyricsExtra.TRANSLATE !in todo) return null
-        // Bản của Google lưu từ trước thì nhờ AI dịch lại cho hay hơn.
-        if (hub.ready.value && (now.translated == null || now.translatedBy == GOOGLE)) {
-            try {
-                val (text, by) = byAi(lines, song, LyricsExtra.TRANSLATE)
+        if (ai == null) return@coroutineScope message.takeIf { translate }
+        ai.await().fold(
+            onSuccess = { (text, by) ->
                 onStep(now.copy(translated = text, translatedBy = by))
-                return null
-            } catch (e: AiException) {
-                message = e.message
-            }
-        }
-        if (now.translated != null) return message
-        return try {
-            onStep(now.copy(translated = byGoogle(lines).first, translatedBy = GOOGLE))
-            message
-        } catch (e: IOException) {
-            message ?: if (e is HttpFailure) "Chưa dịch được" else "Không có mạng"
-        }
+                null
+            },
+            onFailure = { if (now.translated != null) "${it.message}. Đang dùng $GOOGLE" else it.message },
+        )
     }
+
     /** Bản dịch hoặc phiên âm, kèm tên AI đã làm. */
     suspend fun byAi(lines: List<String>, song: String, extra: LyricsExtra): Pair<String, String> {
         val done = HashMap<String, String>()
@@ -75,7 +83,7 @@ class LyricsReader(private val net: Net, private val hub: AiHub) {
             val list = JSONArray(part.mapIndexed { i, text -> JSONObject().put("i", i).put("t", text) })
             val input = JSONObject().put("song", song).put("lines", list)
             val system = if (extra == LyricsExtra.TRANSLATE) AiPrompts.TRANSLATE else AiPrompts.ROMANIZE
-            val reply = hub.ask(AiRequest(system, listOf(AiTurn(true, input.toString())), AiPrompts.linesSchema))
+            val reply = hub.ask(AiRequest(system, listOf(AiTurn(true, input.toString())), AiPrompts.linesSchema, quick = true))
             by = reply.by
             reply.json.optJSONArray("lines").objects().forEach { line ->
                 val text = part.getOrNull(line.optInt("i", -1)) ?: return@forEach
@@ -159,6 +167,7 @@ class LyricsReader(private val net: Net, private val hub: AiHub) {
     companion object {
         private const val GOOGLE = "Google Dịch"
         private const val DEVICE = "Máy"
+        private const val GOOGLE_MS = 15_000L
         private const val MAX_CHARS = 1_200
         private const val LINES_PER_REQUEST = 150
         private val SPACES = Regex("\\s+")
