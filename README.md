@@ -1,0 +1,106 @@
+<p align="center">
+  <img src="docs/images/icon.webp" width="160" alt="Icon Lunéa" />
+</p>
+
+# Lunéa
+
+Một dự án nghe nhạc mã nguồn mở, được phát triển dành cho người Việt.
+
+Nghe nhạc trong máy và YouTube Music, **dịch lời bài hát sang tiếng Việt**, phiên âm cho dễ hát theo, **tải nhạc và video về máy**. Chạy trên Android 8.0 trở lên.
+
+<p align="center">
+  <img src="docs/images/trinh-phat.webp" width="30%" alt="Trình phát, kiểu Tối giản" />
+  <img src="docs/images/trinh-phat-femme.webp" width="30%" alt="Trình phát, kiểu Femme" />
+  <img src="docs/images/ytb-trang-chu.webp" width="30%" alt="Trang chủ tab YTB" />
+</p>
+
+## Tải về
+
+<p align="center">
+  <a href="../../releases/latest/download/Lunea.apk"><img src="docs/images/nut-tai-apk.png" width="300" alt="Tải APK Lunéa cho Android" /></a>
+</p>
+
+<p align="center">
+  Phiên bản hiện tại: <b>v1.0</b> · Android 8.0 trở lên · <a href="../../releases">Các bản khác</a>
+</p>
+
+Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy có thể hỏi quyền cài app từ nguồn này, bấm Cho phép.
+
+## Tính năng
+
+### Dịch lời bài hát
+- **Vietsub:** AI dịch theo ý cả bài, không dịch sát từng chữ. Chưa có khóa AI thì dùng Google Dịch.
+- **Phiên âm:** lời Nhật, Hàn, Trung... hiện bằng chữ Latin để đọc và hát theo.
+- Bật tắt riêng bằng hai nút Phiên âm và Vietsub. Dùng được cho cả nhạc trong máy lẫn nhạc YouTube.
+- Lời chạy theo nhạc, bấm vào dòng để tua tới đó.
+
+<p align="center">
+  <img src="docs/images/loi-vietsub.webp" height="440" alt="Lời bài hát kèm Vietsub" />
+</p>
+
+### Tải nhạc và video
+- Tải bài hát và video từ tab YTB.
+- Nhạc: giữ nguyên chất lượng cao nhất của YouTube, hoặc MP3 320, 192, 128 kbps.
+- Video: MP4, chọn cỡ tới 1080p.
+- Nhạc tải về có sẵn tên bài, ca sĩ, ảnh bìa và tự hiện trong Thư viện, nghe không cần mạng.
+
+<p align="center">
+  <img src="docs/images/ytb-menu-bai.webp" height="440" alt="Menu của bài, có nút Tải về" />
+  <img src="docs/images/ytb-tai-ve.webp" height="440" alt="Chọn chất lượng nhạc và video khi tải" />
+</p>
+
+### Nghe YouTube Music
+- Trang chủ, tìm kiếm, album, nghệ sĩ và playlist ngay trong tab YTB.
+- Nghe nền hoặc xem video tới 1080p.
+- Đăng nhập để xem thư viện và bấm Thích.
+
+<p align="center">
+  <img src="docs/images/ytb-tim-kiem.webp" height="440" alt="Tìm kiếm trong tab YTB" />
+</p>
+
+### Nghe nhạc trong máy
+- Tự quét nhạc, xem theo bài hát, album, nghệ sĩ và bộ sưu tập (Anime, Visual Novel, Vocaloid).
+- Tự bỏ nhạc chuông, ghi âm, nhạc trong game. Chọn được thư mục lấy nhạc và ẩn từng bài.
+- Phát nền, điều khiển từ thông báo, màn hình khóa và widget.
+- Thông báo hay game không làm ngắt nhạc. Có cuộc gọi thì nhạc tự dừng.
+- Bộ chỉnh âm, cân âm lượng (ReplayGain), bit-perfect qua DAC USB.
+
+### Thông tin bài
+- Tìm thông tin bài và ảnh bìa từ nhiều nguồn, có ghi rõ nguồn.
+
+### Lọc và Tự sắp xếp
+- Chia nhạc theo ngôn ngữ, tâm trạng, hoàn cảnh, thể loại.
+- App tự đo nhịp và độ mạnh của bài. Có thể nhờ AI phân loại thêm.
+- Bài tên nước ngoài được gợi ý phiên âm kèm tựa tiếng Việt. Chỉ đổi tên hiện trong app, file nhạc giữ nguyên.
+- Hỏi AI về từng bài. Dùng được Gemini, ChatGPT, Grok bằng khóa API của bạn.
+
+### Video
+- Xem video có sẵn trong máy, tự gộp thành album theo thư mục và tên phim.
+- Xếp theo số tập, nhớ chỗ xem dở.
+
+### Giao diện
+- Hai kiểu: Tối giản và Femme (có nhân vật nhảy theo nhạc). Mỗi kiểu có bản sáng và tối.
+- Đổi được ảnh bìa (vuông, tròn, đĩa quay), hình nền trình phát và thanh phát nhỏ.
+- Xem bài theo danh sách hoặc lưới.
+
+<p align="center">
+  <img src="docs/images/cai-dat-giao-dien.webp" height="440" alt="Cài đặt giao diện" />
+</p>
+
+## Tài liệu
+
+- [Build từ mã nguồn](docs/build.md)
+- [Cấu trúc dự án](docs/cau-truc-du-an.md)
+- [Lọc và Tự sắp xếp](docs/tu-sap-xep.md)
+- [Lấy khóa AI và cách app dùng AI](docs/ai-phan-loai.md)
+- [Âm thanh](docs/am-thanh.md)
+- [Nguồn lời, thông tin, ảnh bìa](docs/nguon-thong-tin.md)
+- [Tắt tối ưu pin theo hãng máy](docs/huong-dan-pin-theo-hang-may.md)
+- [Ghi chú kỹ thuật](docs/ghi-chu-ky-thuat.md)
+
+## Ghi chú
+
+- Phần YouTube (tab YTB) dùng và dựa theo mã nguồn của [Metrolist](https://github.com/MetrolistGroup/Metrolist) và thư viện [InnerTubeX](https://github.com/MetrolistGroup/innertubex) của cùng nhóm, giấy phép GPL-3.0. Chi tiết: [docs/giay-phep/metrolist.md](docs/giay-phep/metrolist.md).
+- Nén MP3 bằng [jump3r](https://github.com/Sciss/jump3r). Font chữ [Be Vietnam Pro](https://github.com/google/fonts/tree/main/ofl/bevietnampro).
+- Nhân vật Femme thuộc bản quyền của nhà làm game Drunken Goddess Reflux. Xem [nguồn ảnh](docs/nguon-anh.md).
+- Lunéa không liên kết với YouTube hay Google.

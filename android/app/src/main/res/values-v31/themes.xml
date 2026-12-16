@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Android 12 trở lên luôn chèn màn hình mở app, không tắt được.
+        Ở đây nó chỉ còn là nền trơn cùng màu app: không icon, không logo, không thời gian chờ.
+    -->
+    <style name="Theme.Lunea" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/window_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_empty</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+
+    <!-- MainActivity chọn một trong các kiểu dưới cho lần mở sau, theo giao diện đang dùng. -->
+    <style name="Theme.Lunea.Light" parent="Theme.Lunea">
+        <item name="android:windowBackground">@color/window_background_light</item>
+        <item name="android:windowSplashScreenBackground">@color/window_background_light</item>
+    </style>
+
+    <style name="Theme.Lunea.Femme" parent="Theme.Lunea">
+        <item name="android:windowBackground">@color/window_background_femme</item>
+        <item name="android:windowSplashScreenBackground">@color/window_background_femme</item>
+    </style>
+
+    <style name="Theme.Lunea.FemmeLight" parent="Theme.Lunea">
+        <item name="android:windowBackground">@color/window_background_femme_light</item>
+        <item name="android:windowSplashScreenBackground">@color/window_background_femme_light</item>
+    </style>
+</resources>

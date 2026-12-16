@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nốt nhạc đôi, nằm trong vùng an toàn 66dp ở giữa của icon thích ứng -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFB69DF8"
+        android:pathData="M46,34 L74,28 L74,64 A7,7 0 1,1 69,57.3 L69,40 L51,44 L51,70 A7,7 0 1,1 46,63.3 Z" />
+</vector>

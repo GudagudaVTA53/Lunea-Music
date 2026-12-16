@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_background">#FF1B1530</color>
+    <!-- Nền lúc mở app, khớp với màu nền trong AppStyles.kt -->
+    <color name="window_background">#FF121212</color>
+    <color name="window_background_light">#FFFFFFFF</color>
+    <color name="window_background_femme">#FF140A17</color>
+    <color name="window_background_femme_light">#FFFFF0F6</color>
+
+    <!-- Widget, giao diện sáng -->
+    <color name="widget_background">#FFF3F3F3</color>
+    <color name="widget_text_primary">#FF121212</color>
+    <color name="widget_text_secondary">#FF6A6A6A</color>
+    <color name="widget_icon">#FF121212</color>
+    <color name="widget_accent">#FF6B4FBB</color>
+    <color name="widget_on_accent">#FFFFFFFF</color>
+    <color name="widget_cover_background">#FF282828</color>
+    <!-- Nút phát của widget kiểu Tối giản (kiểu Femme dùng widget_accent) -->
+    <color name="widget_minimal_accent">#FF1AA34A</color>
+    <color name="widget_minimal_on_accent">#FFFFFFFF</color>
+</resources>

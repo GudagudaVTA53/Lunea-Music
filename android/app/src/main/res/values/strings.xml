@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Lunéa</string>
+    <string name="widget_description">Điều khiển nhạc ngoài màn hình chính</string>
+    <string name="widget_idle_title">Chưa phát bài nào</string>
+    <string name="widget_idle_subtitle">Chạm để mở app</string>
+    <string name="widget_play">Phát hoặc tạm dừng</string>
+    <string name="widget_next">Bài sau</string>
+    <string name="widget_previous">Bài trước</string>
+</resources>

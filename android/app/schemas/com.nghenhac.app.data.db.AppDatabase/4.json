@@ -1,0 +1,290 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 4,
+    "identityHash": "bed29e356fbf64bf0b8e9102ae489b75",
+    "entities": [
+      {
+        "tableName": "tracks",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `content_uri` TEXT NOT NULL, `title` TEXT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT NOT NULL, `album_id` INTEGER NOT NULL, `duration_ms` INTEGER NOT NULL, `folder` TEXT NOT NULL, `file_name` TEXT NOT NULL, `mime_type` TEXT NOT NULL, `size_bytes` INTEGER NOT NULL, `date_modified` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "contentUri",
+            "columnName": "content_uri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "artist",
+            "columnName": "artist",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "album",
+            "columnName": "album",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "albumId",
+            "columnName": "album_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "duration_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "folder",
+            "columnName": "folder",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fileName",
+            "columnName": "file_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mime_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "size_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dateModified",
+            "columnName": "date_modified",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_tracks_title",
+            "unique": false,
+            "columnNames": [
+              "title"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_title` ON `${TABLE_NAME}` (`title`)"
+          },
+          {
+            "name": "index_tracks_artist",
+            "unique": false,
+            "columnNames": [
+              "artist"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_tracks_artist` ON `${TABLE_NAME}` (`artist`)"
+          }
+        ]
+      },
+      {
+        "tableName": "track_labels",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`track_id` INTEGER NOT NULL, `bpm` REAL, `energy` REAL, `analyzed_at` INTEGER, `situation_fixed` TEXT, `mood_fixed` TEXT, `language_fixed` TEXT, `title_fixed` TEXT, `artist_fixed` TEXT, `album_fixed` TEXT, `ai_language` TEXT, `ai_mood` TEXT, `ai_situation` TEXT, `ai_genre` TEXT, `ai_at` INTEGER, `title_romanized` TEXT, `title_vi` TEXT, `artist_romanized` TEXT, `ai_names` TEXT, `source_type` TEXT, `source_title` TEXT, `source_role` TEXT, `franchise` TEXT, `source_type_fixed` TEXT, `source_title_fixed` TEXT, `franchise_fixed` TEXT, `is_vocaloid` INTEGER, `voicebanks` TEXT, `producer` TEXT, `vocaloid_fixed` INTEGER, `voicebanks_fixed` TEXT, `producer_fixed` TEXT, PRIMARY KEY(`track_id`))",
+        "fields": [
+          {
+            "fieldPath": "trackId",
+            "columnName": "track_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bpm",
+            "columnName": "bpm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "energy",
+            "columnName": "energy",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "analyzedAt",
+            "columnName": "analyzed_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "situationFixed",
+            "columnName": "situation_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "moodFixed",
+            "columnName": "mood_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "languageFixed",
+            "columnName": "language_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "titleFixed",
+            "columnName": "title_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "artistFixed",
+            "columnName": "artist_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "albumFixed",
+            "columnName": "album_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aiLanguage",
+            "columnName": "ai_language",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aiMood",
+            "columnName": "ai_mood",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aiSituation",
+            "columnName": "ai_situation",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aiGenre",
+            "columnName": "ai_genre",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aiAt",
+            "columnName": "ai_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "titleRomanized",
+            "columnName": "title_romanized",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "titleVi",
+            "columnName": "title_vi",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "artistRomanized",
+            "columnName": "artist_romanized",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pendingNames",
+            "columnName": "ai_names",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceType",
+            "columnName": "source_type",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceTitle",
+            "columnName": "source_title",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceRole",
+            "columnName": "source_role",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "franchise",
+            "columnName": "franchise",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceTypeFixed",
+            "columnName": "source_type_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "sourceTitleFixed",
+            "columnName": "source_title_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "franchiseFixed",
+            "columnName": "franchise_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isVocaloid",
+            "columnName": "is_vocaloid",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "voicebanks",
+            "columnName": "voicebanks",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "producer",
+            "columnName": "producer",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "vocaloidFixed",
+            "columnName": "vocaloid_fixed",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "voicebanksFixed",
+            "columnName": "voicebanks_fixed",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "producerFixed",
+            "columnName": "producer_fixed",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "track_id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bed29e356fbf64bf0b8e9102ae489b75')"
+    ]
+  }
+}

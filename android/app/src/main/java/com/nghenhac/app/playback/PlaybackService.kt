@@ -1,0 +1,456 @@
+package com.nghenhac.app.playback
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.nghenhac.app.appContainer
+import com.nghenhac.app.data.artwork.ArtworkLoader
+import com.nghenhac.app.data.library.Track
+import com.nghenhac.app.data.settings.AudioSettings
+import com.nghenhac.app.data.settings.OtherAppAudioMode
+import com.nghenhac.app.data.settings.PlaybackSettings
+import com.nghenhac.app.playback.audio.AppAudioOutputProvider
+import com.nghenhac.app.playback.audio.EqEngine
+import com.nghenhac.app.playback.audio.GainAudioSink
+import com.nghenhac.app.playback.audio.ONLY_NEAR_BIT_PERFECT
+import com.nghenhac.app.playback.audio.isUsb
+import com.nghenhac.app.playback.audio.toSourceInfo
+import com.nghenhac.app.playback.audio.usbDac
+import com.nghenhac.app.ui.MainActivity
+import com.nghenhac.app.widget.PlayerWidget
+import com.nghenhac.app.widget.WidgetState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+import android.net.Uri
+import java.io.File
+
+/**
+ * Service phát nhạc nền. Media3 tự lo:
+ * - chạy foreground service loại mediaPlayback khi đang phát (khóa máy vẫn phát),
+ * - thông báo có phát/dừng, bài trước/sau, thanh tua; màn hình khóa; nút tai nghe Bluetooth.
+ *
+ * Phần app tự lo:
+ * - KHÔNG giữ audio focus (mặc định) để game, thông báo, app khác không làm nhạc dừng,
+ * - vì vậy phải tự dừng khi có cuộc gọi và phát tiếp khi gọi xong ([CallMonitor]),
+ * - dừng khi rút tai nghe hoặc ngắt Bluetooth (ExoPlayer xử lý qua "audio becoming noisy"),
+ * - chế độ "Khi app khác phát tiếng" ([OtherAppAudioMode]).
+ */
+class PlaybackService : MediaSessionService() {
+
+    private var mediaSession: MediaSession? = null
+    private lateinit var player: ExoPlayer
+    private lateinit var settings: PlaybackSettings
+    private lateinit var audioSettings: AudioSettings
+    private val eqEngine = EqEngine()
+    private lateinit var callMonitor: CallMonitor
+    private lateinit var otherAppMonitor: OtherAppAudioMonitor
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** true khi nhạc đang dừng VÌ cuộc gọi, để gọi xong thì phát tiếp. */
+    private var pausedByCall = false
+    private val resumeAfterCall = Runnable {
+        if (pausedByCall) {
+            pausedByCall = false
+            player.play()
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        settings = appContainer.playbackSettings
+
+        audioSettings = appContainer.audioSettings
+        player = createPlayer()
+
+        mediaSession = MediaSession.Builder(this, player)
+            .setCallback(SessionCallback())
+            .setSessionActivity(openAppIntent())
+            .build()
+
+        callMonitor = CallMonitor(this, ::onCallStateChanged)
+        callMonitor.start()
+
+        otherAppMonitor = OtherAppAudioMonitor(
+            context = this,
+            isOwnPlayerActive = { player.isPlaying },
+            onOthersPlayingChanged = { othersPlaying ->
+                player.volume = if (othersPlaying) LOWERED_VOLUME else 1f
+            },
+        )
+        applyOtherAppAudioMode()
+
+        settings.changes()
+            .onEach { key ->
+                when (key) {
+                    PlaybackSettings.KEY_OTHER_APP_MODE -> applyOtherAppAudioMode()
+                    PlaybackSettings.KEY_PAUSE_FOR_APP_CALLS -> onCallStateChanged(callMonitor.current)
+                }
+            }
+            .launchIn(serviceScope)
+
+        var applied = audioSettings.prefs.value
+        audioSettings.prefs
+            .onEach { prefs ->
+                // Hai mục này chốt lúc tạo trình phát nên phải tạo lại, nhạc chỉ khựng một chút.
+                val rebuild = prefs.bitPerfect != applied.bitPerfect || prefs.floatActive != applied.floatActive
+                applied = prefs
+                if (rebuild) replacePlayer()
+                eqEngine.apply(player.audioSessionId, prefs)
+            }
+            .launchIn(serviceScope)
+        getSystemService(AudioManager::class.java)?.registerAudioDeviceCallback(usbCallback, mainHandler)
+
+        // Duyệt tên mới hoặc bật/tắt tựa Việt: đổi tên ngay trên thông báo, widget, trình phát.
+        appContainer.libraryRepository.tracks
+            .onEach(::refreshNames)
+            .launchIn(serviceScope)
+
+        // Vừa có ảnh bìa mới thì đổi ngay trên thông báo, màn hình khóa, widget.
+        appContainer.artworkStore.all
+            .onEach { refreshItems { it.withOwnArtwork() } }
+            .launchIn(serviceScope)
+    }
+
+    private fun createPlayer(): ExoPlayer {
+        val prefs = audioSettings.prefs.value
+        val state = appContainer.audioState
+        val renderers = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink {
+                val outputs = AppAudioOutputProvider(
+                    context = context,
+                    bitPerfect = { prefs.bitPerfect },
+                    onOpened = { track, config, exact -> state.setOutput(track, config.encoding, config.sampleRate, exact) },
+                )
+                val sink = DefaultAudioSink.Builder(context)
+                    .setEnableFloatOutput(enableFloatOutput)
+                    .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                    .setAudioOutputProvider(outputs)
+                    .build()
+                return GainAudioSink(sink, appContainer.musicMeter) { audioSettings.prefs.value.replayGainActive }
+            }
+        }.setEnableAudioFloatOutput(prefs.floatActive)
+
+        val new = ExoPlayer.Builder(this, renderers)
+            // Chế độ "tạm dừng khi app khác phát" mới giữ audio focus.
+            .setAudioAttributes(MUSIC_ATTRIBUTES, settings.otherAppAudioMode == OtherAppAudioMode.PAUSE)
+            .setHandleAudioBecomingNoisy(true) // rút tai nghe / ngắt Bluetooth thì dừng
+            .setWakeMode(C.WAKE_MODE_NETWORK) // giữ CPU và Wi-Fi chạy khi tắt màn hình
+            .setMediaSourceFactory(DefaultMediaSourceFactory(AppDataSourceFactory(this) { appContainer.youTubeStreams }))
+            .build()
+        if (prefs.bitPerfect && ONLY_NEAR_BIT_PERFECT) new.setPreferredAudioDevice(usbDac(this))
+        new.addListener(playerListener)
+        new.addListener(
+            PlayCounter(new, serviceScope) { mediaId ->
+                val trackId = mediaId.toLongOrNull() ?: return@PlayCounter
+                serviceScope.launch { appContainer.libraryRepository.addPlay(trackId) }
+            },
+        )
+        return new
+    }
+
+    /** Tạo lại trình phát với cài đặt âm thanh mới, giữ nguyên hàng chờ và chỗ đang phát. */
+    private fun replacePlayer() {
+        val old = player
+        val new = createPlayer()
+        old.removeListener(playerListener)
+        new.volume = old.volume
+        new.repeatMode = old.repeatMode
+        new.shuffleModeEnabled = old.shuffleModeEnabled
+        if (old.mediaItemCount > 0) {
+            new.setMediaItems(
+                List(old.mediaItemCount) { old.getMediaItemAt(it) },
+                old.currentMediaItemIndex,
+                old.currentPosition,
+            )
+        }
+        val play = old.playWhenReady
+        val prepared = old.playbackState != Player.STATE_IDLE
+        eqEngine.release()
+        player = new
+        mediaSession?.player = new
+        old.pause() // để bộ đếm lượt nghe của trình phát cũ dừng lại
+        old.release() // nhả DAC trước khi trình phát mới mở
+        if (prepared) new.prepare()
+        new.playWhenReady = play
+    }
+
+    /** Cắm hoặc rút DAC khi bật bit-perfect: mở lại đường xuất cho hợp với DAC. */
+    private val usbCallback = object : AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(devices: Array<out AudioDeviceInfo>) = reopen(devices)
+
+        override fun onAudioDevicesRemoved(devices: Array<out AudioDeviceInfo>) = reopen(devices)
+
+        private fun reopen(devices: Array<out AudioDeviceInfo>) {
+            if (!audioSettings.prefs.value.bitPerfect || devices.none { it.isUsb() }) return
+            if (ONLY_NEAR_BIT_PERFECT) {
+                player.setPreferredAudioDevice(usbDac(this@PlaybackService))
+                return
+            }
+            if (player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING) {
+                player.seekTo(player.currentPosition)
+            }
+        }
+    }
+
+    /** Thay tên các bài trong hàng chờ. File và vị trí phát giữ nguyên nên nhạc không ngắt. */
+    private fun refreshNames(tracks: List<Track>) {
+        if (player.mediaItemCount == 0) return
+        val byId = tracks.associateBy { it.id.toString() }
+        refreshItems { item ->
+            val track = byId[item.mediaId]
+            val old = item.mediaMetadata
+            if (track == null || (old.title?.toString() == track.title && old.artist?.toString() == track.artist)) {
+                item
+            } else {
+                item.buildUpon()
+                    .setMediaMetadata(old.buildUpon().setTitle(track.title).setArtist(track.artist).build())
+                    .build()
+            }
+        }
+    }
+
+    private fun refreshItems(change: (MediaItem) -> MediaItem) {
+        val old = List(player.mediaItemCount) { player.getMediaItemAt(it) }
+        val new = old.map(change)
+        if (new.indices.any { new[it] !== old[it] }) player.replaceMediaItems(0, old.size, new)
+    }
+
+    /** Gắn ảnh bìa app tự lưu. Bài không có thì để trình phát tự đọc ảnh trong file. */
+    private fun MediaItem.withOwnArtwork(): MediaItem {
+        if (youTubeId(mediaId) != null) return this
+        val uri = requestMetadata.mediaUri?.toString()
+        val art = appContainer.artworkStore.all.value[uri]?.path?.let { Uri.fromFile(File(it)) }
+        if (mediaMetadata.artworkUri == art) return this
+        return buildUpon().setMediaMetadata(mediaMetadata.buildUpon().setArtworkUri(art).build()).build()
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
+        mediaSession
+
+    /** Vuốt app khỏi danh sách gần đây là tắt hẳn: dừng nhạc, bỏ thông báo, widget về chưa phát. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        // Đang dừng vì cuộc gọi thì cũng thôi, không tự phát lại khi gọi xong.
+        pausedByCall = false
+        mainHandler.removeCallbacks(resumeAfterCall)
+        // Còn ai đó đang kết nối thì service chưa tắt ngay, nên phải tự dừng và xóa hàng chờ trước.
+        player.pause()
+        player.stop()
+        player.clearMediaItems()
+        pauseAllPlayersAndStopSelf()
+    }
+
+    override fun onDestroy() {
+        // Service tắt thì hàng chờ cũng mất: đưa widget về trạng thái chưa phát.
+        PlayerWidget.update(this, WidgetState(), artwork = null)
+        mainHandler.removeCallbacks(resumeAfterCall)
+        serviceScope.cancel()
+        callMonitor.stop()
+        otherAppMonitor.stop()
+        getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(usbCallback)
+        eqEngine.release()
+        appContainer.audioState.setSource(null)
+        mediaSession?.run {
+            player.removeListener(playerListener)
+            player.release()
+            release()
+        }
+        mediaSession = null
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- cuộc gọi
+
+    private fun onCallStateChanged(state: CallState) {
+        val shouldPause = when (state) {
+            CallState.PHONE -> true
+            CallState.APP -> settings.pauseForAppCalls
+            CallState.NONE -> false
+        }
+
+        if (shouldPause) {
+            mainHandler.removeCallbacks(resumeAfterCall)
+            val activelyPlaying = player.playWhenReady &&
+                player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
+            if (activelyPlaying) {
+                player.pause()
+                pausedByCall = true
+            }
+        } else if (pausedByCall) {
+            // Chờ một chút để hệ thống trả loa/tai nghe về bình thường rồi mới phát.
+            mainHandler.postDelayed(resumeAfterCall, RESUME_DELAY_MS)
+        }
+    }
+
+    // ---------------------------------------------------- khi app khác phát tiếng
+
+    private fun applyOtherAppAudioMode() {
+        val mode = settings.otherAppAudioMode
+        // Chế độ PAUSE: bật audio focus chuẩn, Android sẽ tự dừng nhạc khi app khác phát.
+        player.setAudioAttributes(MUSIC_ATTRIBUTES, mode == OtherAppAudioMode.PAUSE)
+
+        if (mode == OtherAppAudioMode.LOWER_VOLUME) {
+            otherAppMonitor.start()
+        } else {
+            otherAppMonitor.stop()
+            player.volume = 1f
+        }
+    }
+
+    private var failedInRow = 0
+
+    private val playerListener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Người dùng tự bấm phát trong lúc gọi: bỏ việc tự phát tiếp sau cuộc gọi.
+            if (playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                pausedByCall = false
+                mainHandler.removeCallbacks(resumeAfterCall)
+            }
+        }
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            if (isPlaying) failedInRow = 0
+            otherAppMonitor.refresh()
+        }
+
+        /** Bài YouTube bị chặn hoặc đã gỡ thì qua bài sau. Hỏng liền mấy bài thì thôi. */
+        override fun onPlayerError(error: PlaybackException) {
+            if (youTubeId(player.currentMediaItem?.mediaId) == null || !error.isStreamFailure()) return
+            if (!player.hasNextMediaItem() || ++failedInRow > MAX_FAILED_IN_ROW) return
+            player.seekToNextMediaItem()
+            player.prepare()
+        }
+
+        override fun onAudioSessionIdChanged(audioSessionId: Int) =
+            eqEngine.apply(audioSessionId, audioSettings.prefs.value)
+
+        override fun onTracksChanged(tracks: Tracks) {
+            val format = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }
+                ?.let { group -> (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat) }
+            // Đang chuyển bài thì danh sách tạm trống, giữ thông tin cũ cho khỏi nháy.
+            if (format != null) appContainer.audioState.setSource(format.toSourceInfo())
+        }
+
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.containsAny(
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_MEDIA_METADATA_CHANGED,
+                    Player.EVENT_TIMELINE_CHANGED,
+                )
+            ) {
+                updateWidget()
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ widget
+
+    private var widgetArtworkKey: String? = null
+    private var widgetArtwork: Bitmap? = null
+
+    private fun updateWidget() {
+        val item = player.currentMediaItem
+        val metadata = player.mediaMetadata
+        // Chỉ giải mã lại ảnh khi đổi bài hoặc ảnh vừa đọc xong.
+        val artworkUri = item?.mediaMetadata?.artworkUri
+        val webArtwork = artworkUri?.takeIf { it.scheme == "https" }?.toString()
+        val ownArtwork = if (webArtwork == null) artworkUri?.path else null
+        val artworkKey = "${item?.mediaId}:${webArtwork ?: ownArtwork ?: metadata.artworkData?.size}"
+        if (artworkKey != widgetArtworkKey) {
+            widgetArtworkKey = artworkKey
+            val bytes = if (webArtwork != null) null else if (ownArtwork != null) runCatching { File(ownArtwork).readBytes() }.getOrNull() else metadata.artworkData
+            widgetArtwork = bytes?.let { ArtworkLoader.decodeSampled(it, WIDGET_ART_PX) }
+            if (webArtwork != null) {
+                serviceScope.launch {
+                    val bitmap = appContainer.artworkLoader.load(webArtwork, WIDGET_ART_PX) ?: return@launch
+                    if (artworkKey != widgetArtworkKey) return@launch // đã qua bài khác
+                    widgetArtwork = bitmap
+                    updateWidget()
+                }
+            }
+        }
+        PlayerWidget.update(
+            context = this,
+            state = WidgetState(
+                hasMedia = item != null,
+                title = metadata.title?.toString() ?: item?.mediaMetadata?.title?.toString().orEmpty(),
+                artist = metadata.artist?.toString() ?: item?.mediaMetadata?.artist?.toString().orEmpty(),
+                isPlaying = player.isPlaying,
+            ),
+            artwork = widgetArtwork,
+        )
+    }
+
+    // ------------------------------------------------------------------ tiện ích
+
+    private fun openAppIntent(): PendingIntent {
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return PendingIntent.getActivity(
+            this, 0, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+    }
+
+    /**
+     * Khi màn hình gửi danh sách bài sang, Media3 bỏ mất đường dẫn file (vì lý do bảo mật).
+     * Đường dẫn được gửi kèm trong requestMetadata.mediaUri, ở đây gắn lại vào bài.
+     */
+    private inner class SessionCallback : MediaSession.Callback {
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val resolved = mediaItems.map { item ->
+                val uri = item.requestMetadata.mediaUri
+                if (uri != null) item.buildUpon().setUri(uri).build().withOwnArtwork() else item
+            }.toMutableList()
+            return Futures.immediateFuture(resolved)
+        }
+    }
+
+    private companion object {
+        val MUSIC_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+
+        const val LOWERED_VOLUME = 0.25f
+        const val RESUME_DELAY_MS = 1_500L
+        const val WIDGET_ART_PX = 256
+        const val MAX_FAILED_IN_ROW = 3
+    }
+}
