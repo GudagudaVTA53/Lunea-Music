@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -85,10 +86,12 @@ fun NowPlayingScreen(
     onAskAi: (() -> Unit)? = null,
     onVideo: () -> Unit = {},
     onEqualizer: () -> Unit,
+    /** Trang Đang chờ và Đã nghe. */
+    queue: @Composable () -> Unit,
     viewModel: SongViewModel = viewModel(factory = SongViewModel.Factory),
 ) {
     // Trang Thông tin chỉ dành cho bài trong máy.
-    val pages = if (state.youTubeId != null) listOf(PlayerPage.LYRICS, PlayerPage.DISC) else PlayerPage.entries
+    val pages = if (state.youTubeId != null) PlayerPage.entries - PlayerPage.INFO else PlayerPage.entries
     val pager = rememberPagerState(initialPage = PlayerPage.DISC.ordinal) { pages.size }
     val look = LocalPlayerLook.current
     val scope = rememberCoroutineScope()
@@ -121,6 +124,10 @@ fun NowPlayingScreen(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = {
+                val page = if (pager.currentPage == PlayerPage.QUEUE.ordinal) PlayerPage.DISC else PlayerPage.QUEUE
+                scope.launch { pager.animateScrollToPage(page.ordinal) }
+            }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Danh sách chờ") }
             IconButton(onClick = onEqualizer) { Icon(Icons.Rounded.Tune, contentDescription = "Bộ chỉnh âm") }
             if (state.youTubeId != null) {
                 DownloadButton(DownloadRequest(state.youTubeId, state.title, state.artist, state.artworkUri))
@@ -133,6 +140,7 @@ fun NowPlayingScreen(
             // Chỉ khi dừng hẳn ở trang đó mới tính là mở, lúc đó mới được lên mạng.
             val active = pager.settledPage == index
             when (pages.getOrElse(index) { PlayerPage.DISC }) {
+                PlayerPage.QUEUE -> queue()
                 PlayerPage.LYRICS ->
                     if (state.youTubeId != null) YouTubeLyricsPage(state, active, onSeek) else LyricsPage(state, viewModel, active, onSeek)
                 PlayerPage.DISC -> DiscPage(state, look.cover, rotation)
@@ -217,8 +225,8 @@ fun NowPlayingScreen(
     }
 }
 
-/** Vuốt đĩa sang phải ra Lời, sang trái ra Thông tin. */
-private enum class PlayerPage { LYRICS, DISC, INFO }
+/** Vuốt đĩa sang phải ra Lời, vuốt thêm lần nữa ra hàng chờ, sang trái ra Thông tin. */
+private enum class PlayerPage { QUEUE, LYRICS, DISC, INFO }
 
 @Composable
 private fun PageDots(current: Int, count: Int) {

@@ -104,6 +104,20 @@ fun SettingsScreen(
             Choice("Theo máy", state.themeMode == ThemeMode.SYSTEM) { viewModel.setThemeMode(ThemeMode.SYSTEM) }
         }
 
+        ColorPicker(state.color, state.style, viewModel::setColor)
+        if (state.themeMode != ThemeMode.LIGHT) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Nền đen hẳn")
+                    Hint("Cho giao diện tối, đỡ tốn pin trên màn hình AMOLED")
+                }
+                Switch(checked = state.pureBlack, onCheckedChange = viewModel::setPureBlack)
+            }
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -190,6 +204,8 @@ fun SettingsScreen(
 
         Section("Chạy nền")
         BatteryRow()
+
+        UpdateSettings()
 
         AdvancedSettings(onOpenAi, onOpenSources)
     }

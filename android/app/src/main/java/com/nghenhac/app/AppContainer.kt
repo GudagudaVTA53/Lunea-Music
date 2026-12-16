@@ -7,6 +7,7 @@ import com.nghenhac.app.data.artwork.ArtworkLoader
 import com.nghenhac.app.data.db.AppDatabase
 import com.nghenhac.app.data.library.BuiltinMusic
 import com.nghenhac.app.data.library.LibraryRepository
+import com.nghenhac.app.data.library.PlayHistory
 import com.nghenhac.app.data.library.MediaStoreScanner
 import com.nghenhac.app.data.settings.AppearanceSettings
 import com.nghenhac.app.data.settings.AudioSettings
@@ -14,6 +15,7 @@ import com.nghenhac.app.data.settings.LibrarySettings
 import com.nghenhac.app.data.settings.PlaybackSettings
 import com.nghenhac.app.data.sorting.AudioAnalyzer
 import com.nghenhac.app.data.sorting.SortingRepository
+import com.nghenhac.app.data.update.UpdateChecker
 import com.nghenhac.app.data.video.VideoRepository
 import com.nghenhac.app.playback.audio.AudioState
 import com.nghenhac.app.playback.audio.MusicMeter
@@ -79,6 +81,8 @@ class AppContainer(context: Context) {
     /** Dùng chung một bản để khoảng cách giữa các lần hỏi một trang được tính chung. */
     val net = Net()
 
+    val updateChecker: UpdateChecker by lazy { UpdateChecker(appContext, net, appScope) }
+
     val artworkStore: ArtworkStore by lazy { ArtworkStore(appContext, database.artworkDao(), net, appScope) }
 
     val sourceSettings: SourceSettings by lazy { SourceSettings(appContext) }
@@ -118,6 +122,8 @@ class AppContainer(context: Context) {
             scope = appScope,
         )
     }
+
+    val playHistory: PlayHistory by lazy { PlayHistory(File(appContext.filesDir, "da-nghe.json"), appScope) }
 
     val sortingRepository: SortingRepository by lazy {
         SortingRepository(

@@ -1,6 +1,7 @@
 package com.nghenhac.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -192,19 +193,14 @@ val LocalStyle = staticCompositionLocalOf {
     StyleEnvironment(specFor(AppStyle.MINIMAL), effectsEnabled = false)
 }
 
-@Composable
-fun LuneaTheme(
-    darkTheme: Boolean,
-    style: StyleEnvironment = StyleEnvironment(specFor(AppStyle.MINIMAL), false),
-    content: @Composable () -> Unit,
-) {
-    val spec = style.spec
+/** Màu riêng của kiểu giao diện. */
+private fun styleColors(spec: StyleSpec, darkTheme: Boolean): ColorScheme {
     val base = when {
         spec.style == AppStyle.MINIMAL -> if (darkTheme) MinimalDarkColors else MinimalLightColors
         darkTheme -> DarkColors
         else -> LightColors
     }
-    val colors = if (darkTheme) {
+    return if (darkTheme) {
         base.copy(
             primary = spec.accentDark,
             background = spec.backgroundDark,
@@ -219,6 +215,19 @@ fun LuneaTheme(
             tertiary = spec.secondary,
         )
     }
+}
+
+@Composable
+fun LuneaTheme(
+    darkTheme: Boolean,
+    style: StyleEnvironment = StyleEnvironment(specFor(AppStyle.MINIMAL), false),
+    /** Bảng màu người dùng chọn, null là màu của kiểu giao diện. */
+    palette: ColorScheme? = null,
+    pureBlack: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val spec = style.spec
+    val colors = (palette ?: styleColors(spec, darkTheme)).let { if (darkTheme && pureBlack) it.pureBlack() else it }
     val radius = spec.cornerRadiusDp.dp
     CompositionLocalProvider(LocalStyle provides style) {
         MaterialTheme(

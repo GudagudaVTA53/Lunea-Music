@@ -1,5 +1,10 @@
 # Lịch sử cập nhật
 
+## v1.3 (17/12/2026)
+- Trang Đang chờ và Đã nghe trong trình phát, dùng cho cả nhạc trong máy và YTB: bấm để phát, kéo để đổi thứ tự, vuốt sang phải để bỏ.
+- Chọn màu giao diện: 19 màu có sẵn, theo hình nền điện thoại (Android 12 trở lên) hoặc theo ảnh bìa bài đang phát. Có nền đen hẳn cho màn hình AMOLED.
+- Báo khi có bản mới trên GitHub, bấm Tải là tải APK. Tắt được trong Cài đặt.
+
 ## v1.2 (16/12/2026)
 - Vietsub nhanh hơn: hiện bản Google Dịch trước, AI dịch song song rồi thay vào.
 - Model AI bận hoặc chậm thì tự hỏi sang model khác đang rảnh, quá lâu thì dừng và báo lý do.

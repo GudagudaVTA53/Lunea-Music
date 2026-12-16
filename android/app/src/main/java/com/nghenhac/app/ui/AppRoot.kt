@@ -47,6 +47,7 @@ import com.nghenhac.app.ui.player.NowPlayingScreen
 import com.nghenhac.app.ui.player.PlayerUiState
 import com.nghenhac.app.ui.player.LocalPlayerLook
 import com.nghenhac.app.ui.player.PlayerViewModel
+import com.nghenhac.app.ui.player.QueuePage
 import com.nghenhac.app.ui.filter.FilterScreen
 import com.nghenhac.app.ui.settings.FemmeAnimationsScreen
 import com.nghenhac.app.ui.settings.SettingsScreen
@@ -56,6 +57,7 @@ import com.nghenhac.app.ui.theme.LocalCharacterCue
 import com.nghenhac.app.ui.theme.LocalCharacterVisible
 import androidx.compose.runtime.CompositionLocalProvider
 import com.nghenhac.app.data.youtube.download.DownloadRequest
+import com.nghenhac.app.ui.update.UpdateNotice
 import com.nghenhac.app.ui.video.VideoPlayerActivity
 import com.nghenhac.app.ui.video.VideoScreen
 import com.nghenhac.app.ui.youtube.YouTubeScreen
@@ -186,6 +188,7 @@ fun AppRoot(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     Column {
+                        UpdateNotice()
                         if (player.hasMedia) {
                             MiniPlayer(
                                 state = live.value,
@@ -276,6 +279,7 @@ fun AppRoot(
                     onVideo = { openVideo(live.value) },
                     originalTitle = playingTrack?.originalTitle,
                     onEqualizer = { equalizerOpen = true },
+                    queue = { QueuePage(live.value, playerViewModel) },
                     onAskAi = playingTrack?.let { track -> { askTrackId = track.id } },
                 )
             }

@@ -26,6 +26,7 @@ Lunea/
         │   ├── artwork/         đọc ảnh bìa, ảnh video, bộ nhớ đệm
         │   ├── youtube/         tab YTB: gọi YouTube Music, tài khoản, tải về (nguồn: docs/giay-phep/metrolist.md)
         │   ├── settings/        cài đặt phát nhạc, giao diện
+        │   ├── update/          xem GitHub có bản mới chưa
         │   ├── ai/              gọi Gemini, cất khóa, phân loại và hỏi đáp
         │   └── sorting/         Tự sắp xếp: đo nhịp, độ mạnh, chia nhóm, bộ anime / VN, Vocaloid
         ├── playback/        phát nhạc nền: service, theo dõi cuộc gọi, app khác phát tiếng
@@ -43,7 +44,7 @@ Lunea/
             ├── audio/           mục Âm thanh, bộ chỉnh âm, chip định dạng
             ├── player/          thanh phát nhỏ, trình phát toàn màn hình
             ├── permission/      xin quyền đọc nhạc
-            ├── theme/           màu sắc sáng / tối
+            ├── theme/           màu sắc sáng / tối, bảng màu tự chọn
             └── common/          ảnh bìa, định dạng thời gian
 ```
 

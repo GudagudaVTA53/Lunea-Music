@@ -1,6 +1,6 @@
 # Lời bài hát, thông tin bài, ảnh bìa
 
-Trong trình phát lớn: vuốt đĩa **sang phải** ra Lời, **sang trái** ra Thông tin. Bấm quay lại để về đĩa.
+Trong trình phát lớn: vuốt đĩa **sang phải** ra Lời, vuốt thêm lần nữa ra Đang chờ và Đã nghe, **sang trái** ra Thông tin. Bấm quay lại để về đĩa.
 
 ## Khi nào app lên mạng
 - Mở trang Lời mà bài chưa có lời.

@@ -12,6 +12,7 @@ import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
@@ -26,6 +27,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.nghenhac.app.appContainer
 import com.nghenhac.app.data.artwork.ArtworkLoader
+import com.nghenhac.app.data.library.PlayedSong
 import com.nghenhac.app.data.library.Track
 import com.nghenhac.app.data.settings.AudioSettings
 import com.nghenhac.app.data.settings.OtherAppAudioMode
@@ -177,7 +179,23 @@ class PlaybackService : MediaSessionService() {
                 serviceScope.launch { appContainer.libraryRepository.addPlay(trackId) }
             },
         )
+        // Danh sách Đã nghe: bấm qua bài khác ngay thì không ghi.
+        new.addListener(PlayCounter(new, serviceScope, HISTORY_MS) { id -> new.currentMediaItem?.takeIf { it.mediaId == id }?.let(::remember) })
         return new
+    }
+
+    private fun remember(item: MediaItem) {
+        val youTube = youTubeId(item.mediaId) != null
+        if (!youTube && item.mediaId.toLongOrNull() == null) return
+        appContainer.playHistory.add(
+            PlayedSong(
+                mediaId = item.mediaId,
+                title = item.mediaMetadata.title?.toString().orEmpty(),
+                artist = item.mediaMetadata.artist?.toString().orEmpty(),
+                artwork = if (youTube) item.mediaMetadata.artworkUri?.toString() else null,
+                video = item.mediaMetadata.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO,
+            ),
+        )
     }
 
     /** Tạo lại trình phát với cài đặt âm thanh mới, giữ nguyên hàng chờ và chỗ đang phát. */
@@ -448,6 +466,7 @@ class PlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        const val HISTORY_MS = 5_000L
         const val LOWERED_VOLUME = 0.25f
         const val RESUME_DELAY_MS = 1_500L
         const val WIDGET_ART_PX = 256

@@ -20,7 +20,10 @@ fun youTubeMediaId(videoId: String) = "$YOUTUBE_SCHEME:$videoId"
 
 internal fun youTubeVideoUri(videoId: String): Uri = "$YOUTUBE_VIDEO_SCHEME:$videoId".toUri()
 
-fun SongItem.toMediaItem(): MediaItem {
+fun SongItem.toMediaItem(): MediaItem =
+    youTubeMediaItem(id, title, artists.names(), thumbnail?.thumbnailAt(ART_PX), isVideo, album?.name)
+
+fun youTubeMediaItem(id: String, title: String, artist: String, artwork: String?, video: Boolean, album: String? = null): MediaItem {
     val uri = youTubeMediaId(id).toUri()
     return MediaItem.Builder()
         .setMediaId(youTubeMediaId(id))
@@ -29,10 +32,10 @@ fun SongItem.toMediaItem(): MediaItem {
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)
-                .setArtist(artists.names())
-                .setAlbumTitle(album?.name)
-                .setArtworkUri(thumbnail?.thumbnailAt(ART_PX)?.toUri())
-                .setMediaType(if (isVideo) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
+                .setArtist(artist)
+                .setAlbumTitle(album)
+                .setArtworkUri(artwork?.toUri())
+                .setMediaType(if (video) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC)
                 .setIsPlayable(true)
                 .setIsBrowsable(false)
                 .build(),

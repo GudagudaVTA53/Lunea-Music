@@ -21,7 +21,7 @@ Nghe nhạc trong máy và YouTube Music, **dịch lời bài hát sang tiếng 
 </p>
 
 <p align="center">
-  Phiên bản hiện tại: <b>v1.2</b> · Android 8.0 trở lên · <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases">Các bản khác</a>
+  Phiên bản hiện tại: <b>v1.3</b> · Android 8.0 trở lên · <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases">Các bản khác</a>
 </p>
 
 Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy có thể hỏi quyền cài app từ nguồn này, bấm Cho phép.
@@ -61,6 +61,7 @@ Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy 
 ### Nghe nhạc trong máy
 - Tự quét nhạc, xem theo bài hát, album, nghệ sĩ và bộ sưu tập (Anime, Visual Novel, Vocaloid).
 - Tự bỏ nhạc chuông, ghi âm, nhạc trong game. Chọn được thư mục lấy nhạc và ẩn từng bài.
+- Xem danh sách đang chờ và đã nghe, kéo để đổi thứ tự.
 - Phát nền, điều khiển từ thông báo, màn hình khóa và widget.
 - Thông báo hay game không làm ngắt nhạc. Có cuộc gọi thì nhạc tự dừng.
 - Bộ chỉnh âm, cân âm lượng (ReplayGain), bit-perfect qua DAC USB.
@@ -80,6 +81,7 @@ Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy 
 
 ### Giao diện
 - Hai kiểu: Tối giản và Femme (có nhân vật nhảy theo nhạc). Mỗi kiểu có bản sáng và tối.
+- 19 màu có sẵn, màu theo hình nền điện thoại hoặc theo ảnh bìa đang phát, nền đen hẳn cho màn hình AMOLED.
 - Đổi được ảnh bìa (vuông, tròn, đĩa quay), hình nền trình phát và thanh phát nhỏ.
 - Xem bài theo danh sách hoặc lưới.
 

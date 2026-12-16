@@ -16,18 +16,31 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.nghenhac.app.data.library.Track
 import com.nghenhac.app.playback.PlaybackService
+import com.nghenhac.app.playback.QueueSong
+import com.nghenhac.app.playback.artworkSource
+import com.nghenhac.app.playback.moveAfter
 import com.nghenhac.app.playback.toMediaItem
+import com.nghenhac.app.playback.upcoming
 import com.nghenhac.app.playback.youTubeId
+import com.nghenhac.app.playback.youTubeMediaItem
 import com.nghenhac.app.appContainer
 import com.metrolist.innertubex.pages.SongItem
 import kotlinx.coroutines.CancellationException
 import com.nghenhac.app.ui.theme.CharacterEvent
 import com.nghenhac.app.ui.theme.CharacterEventOccurrence
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -46,6 +59,26 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val pendingActions = ArrayList<(MediaController) -> Unit>()
     private var progressJob: Job? = null
 
+    private val _queue = MutableStateFlow<List<QueueSong>>(emptyList())
+
+    /** Các bài sẽ phát sau bài này. */
+    val queue: StateFlow<List<QueueSong>> = _queue.asStateFlow()
+
+    private val app = application.appContainer
+
+    /** Các bài nghe gần đây, trừ bài đang phát. Bài trong máy đã xóa hoặc ẩn thì không hiện. */
+    val history: StateFlow<List<QueueSong>> = combine(
+        app.playHistory.songs,
+        app.libraryRepository.tracks,
+        state.map { it.currentMediaId }.distinctUntilChanged(),
+    ) { songs, tracks, current ->
+        val byId = tracks.associateBy { it.id.toString() }
+        songs.filter { it.mediaId != current }.mapNotNull { song ->
+            if (youTubeId(song.mediaId) != null) return@mapNotNull QueueSong(song.mediaId, song.mediaId, song.title, song.artist, song.artwork)
+            byId[song.mediaId]?.let { QueueSong(song.mediaId, song.mediaId, it.title, it.artist, it.contentUri) }
+        }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     /** Sự kiện cho nhân vật hoạt hình phản ứng (qua bài, lỗi, hết danh sách...). */
     private val _events = MutableStateFlow<CharacterEventOccurrence?>(
         CharacterEventOccurrence(CharacterEvent.APP_OPENED, System.currentTimeMillis()),
@@ -57,7 +90,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var wentBackAt = 0L
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh()
+        override fun onEvents(player: Player, events: Player.Events) {
+            refresh()
+            if (events.containsAny(
+                    Player.EVENT_TIMELINE_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                    Player.EVENT_REPEAT_MODE_CHANGED,
+                )
+            ) {
+                refreshQueue()
+            }
+        }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (mediaItem == null) return
@@ -99,6 +143,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 pendingActions.forEach { it(connected) }
                 pendingActions.clear()
                 refresh()
+                refreshQueue()
             },
             ContextCompat.getMainExecutor(application),
         )
@@ -147,6 +192,48 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             c.addMediaItem(if (next) c.currentMediaItemIndex + 1 else c.mediaItemCount, song.toMediaItem())
         }
+    }
+
+    /** Nhảy tới bài trong hàng chờ. */
+    fun playFromQueue(song: QueueSong) = withController { c ->
+        val now = c.upcoming().firstOrNull { it.key == song.key } ?: return@withController
+        c.jumpTo(now.index)
+    }
+
+    fun removeFromQueue(song: QueueSong) = withController { c ->
+        c.upcoming().firstOrNull { it.key == song.key }?.let { c.removeMediaItem(it.index) }
+        refreshQueue()
+    }
+
+    fun moveInQueue(key: String, after: String?) = withController { c ->
+        c.moveAfter(key, after)
+        refreshQueue()
+    }
+
+    /** Nghe lại một bài đã nghe. Không còn trong hàng chờ thì chen vào ngay sau bài đang phát, các bài đang chờ giữ nguyên. */
+    fun playAgain(song: QueueSong) {
+        viewModelScope.launch {
+            val item = if (youTubeId(song.mediaId) != null) {
+                val saved = app.playHistory.songs.value.firstOrNull { it.mediaId == song.mediaId } ?: return@launch
+                youTubeMediaItem(checkNotNull(youTubeId(song.mediaId)), saved.title, saved.artist, saved.artwork, saved.video)
+            } else {
+                app.libraryRepository.tracks.first().firstOrNull { it.id.toString() == song.mediaId }?.toMediaItem() ?: return@launch
+            }
+            withController { c ->
+                val there = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == song.mediaId }
+                val index = there ?: minOf(c.currentMediaItemIndex + 1, c.mediaItemCount)
+                if (there == null) c.addMediaItem(index, item)
+                c.jumpTo(index)
+            }
+        }
+    }
+
+    fun clearHistory() = app.playHistory.clear()
+
+    private fun Player.jumpTo(index: Int) {
+        seekToDefaultPosition(index)
+        if (playbackState == Player.STATE_IDLE) prepare()
+        play()
     }
 
     fun togglePlayPause() = withController { c ->
@@ -202,6 +289,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (c != null) action(c) else pendingActions += action
     }
 
+    private fun refreshQueue() {
+        _queue.value = controller?.upcoming().orEmpty()
+    }
+
     private fun refresh() {
         val c = controller ?: return
         val item = c.currentMediaItem
@@ -209,7 +300,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             hasMedia = item != null,
             currentMediaId = item?.mediaId,
             currentUri = item?.requestMetadata?.mediaUri?.toString(),
-            artworkUri = (item?.mediaMetadata?.artworkUri?.takeIf { it.scheme == "https" } ?: item?.requestMetadata?.mediaUri)?.toString(),
+            artworkUri = item?.artworkSource,
             youTubeId = youTubeId(item?.mediaId),
             hasVideo = item?.mediaMetadata?.mediaType == MediaMetadata.MEDIA_TYPE_VIDEO,
             title = item?.mediaMetadata?.title?.toString().orEmpty(),

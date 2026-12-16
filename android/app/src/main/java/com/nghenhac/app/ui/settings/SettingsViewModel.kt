@@ -14,6 +14,7 @@ import com.nghenhac.app.data.settings.FolderChoice
 import com.nghenhac.app.data.settings.LibrarySettings
 import com.nghenhac.app.data.settings.OtherAppAudioMode
 import com.nghenhac.app.data.settings.PlaybackSettings
+import com.nghenhac.app.data.settings.ThemeColor
 import com.nghenhac.app.data.settings.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +32,8 @@ import com.nghenhac.app.data.settings.PlayerLook
 data class SettingsUiState(
     val themeMode: ThemeMode,
     val style: AppStyle,
+    val color: ThemeColor,
+    val pureBlack: Boolean,
     val effectsEnabled: Boolean,
     val otherAppAudioMode: OtherAppAudioMode,
     val pauseForAppCalls: Boolean,
@@ -66,6 +69,14 @@ class SettingsViewModel(
 
     fun setStyle(style: AppStyle) {
         appearance.style = style
+    }
+
+    fun setColor(color: ThemeColor) {
+        appearance.color = color
+    }
+
+    fun setPureBlack(enabled: Boolean) {
+        appearance.pureBlack = enabled
     }
 
     fun setEffectsEnabled(enabled: Boolean) {
@@ -111,6 +122,8 @@ class SettingsViewModel(
     private fun read() = SettingsUiState(
         themeMode = appearance.themeMode,
         style = appearance.style,
+        color = appearance.color,
+        pureBlack = appearance.pureBlack,
         effectsEnabled = appearance.effectsEnabled,
         otherAppAudioMode = playback.otherAppAudioMode,
         pauseForAppCalls = playback.pauseForAppCalls,

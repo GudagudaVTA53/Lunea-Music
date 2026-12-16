@@ -10,12 +10,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Đếm lượt nghe: một bài tính là đã nghe khi phát được 30 giây hoặc nửa bài.
+ * Báo khi một bài được tính là đã nghe: phát đủ [enoughMs] hoặc nửa bài.
  * Chỉ tính thời gian thật sự phát, tua không được tính.
  */
 class PlayCounter(
     private val player: Player,
     private val scope: CoroutineScope,
+    private val enoughMs: Long = ENOUGH_MS,
     private val onPlayed: (mediaId: String) -> Unit,
 ) : Player.Listener {
 
@@ -50,7 +51,7 @@ class PlayCounter(
     private fun check() {
         val id = mediaId ?: return
         val half = player.duration.takeIf { it > 0 }?.div(2) ?: Long.MAX_VALUE
-        if (counted || listenedMs < minOf(ENOUGH_MS, half)) return
+        if (counted || listenedMs < minOf(enoughMs, half)) return
         counted = true
         onPlayed(id)
     }

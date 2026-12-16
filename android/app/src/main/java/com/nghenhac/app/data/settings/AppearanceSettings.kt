@@ -12,6 +12,36 @@ enum class ThemeMode { DARK, LIGHT, SYSTEM }
 /** Kiểu giao diện. Tối giản là kiểu gọn, kiểu Femme có nhân vật hoạt hình và hiệu ứng. */
 enum class AppStyle { MINIMAL, FEMME }
 
+/**
+ * Màu giao diện. [seed] là màu gốc để tính ra cả bảng màu, null là lấy từ nơi khác:
+ * kiểu giao diện, hình nền điện thoại hoặc ảnh bìa bài đang phát.
+ * Các màu gốc theo bảng màu của Metrolist.
+ */
+enum class ThemeColor(val label: String, val seed: Long? = null) {
+    STYLE("Mặc định"),
+    WALLPAPER("Theo hình nền"),
+    COVER("Theo ảnh bìa"),
+    CRIMSON("Đỏ", 0xFFEC5464),
+    ROSE("Hồng", 0xFFD81B60),
+    PURPLE("Tím", 0xFF8E24AA),
+    DEEP_PURPLE("Tím đậm", 0xFF5E35B1),
+    INDIGO("Chàm", 0xFF3949AB),
+    BLUE("Xanh dương", 0xFF1E88E5),
+    SKY_BLUE("Xanh da trời", 0xFF039BE5),
+    CYAN("Xanh lơ", 0xFF00ACC1),
+    TEAL("Xanh mòng két", 0xFF00897B),
+    GREEN("Xanh lá", 0xFF43A047),
+    LIGHT_GREEN("Xanh lá nhạt", 0xFF7CB342),
+    LIME("Vàng chanh", 0xFFC0CA33),
+    YELLOW("Vàng", 0xFFFDD835),
+    AMBER("Hổ phách", 0xFFFFB300),
+    ORANGE("Cam", 0xFFFB8C00),
+    DEEP_ORANGE("Cam đậm", 0xFFF4511E),
+    BROWN("Nâu", 0xFF6D4C41),
+    GREY("Xám", 0xFF757575),
+    BLUE_GREY("Xám xanh", 0xFF546E7A),
+}
+
 /** Cỡ ô khi danh sách hiện dạng lưới ảnh bìa. */
 enum class GridSize(val label: String) { SMALL("Nhỏ"), MEDIUM("Vừa"), LARGE("Lớn") }
 
@@ -31,6 +61,9 @@ data class PlayerLook(
 data class AppearanceState(
     val themeMode: ThemeMode,
     val style: AppStyle,
+    val color: ThemeColor,
+    /** Giao diện tối dùng nền đen hẳn. */
+    val pureBlack: Boolean,
     val effectsEnabled: Boolean,
     /** Bài nước ngoài hiện tên phiên âm và tựa Việt. */
     val translateTitles: Boolean,
@@ -69,6 +102,14 @@ class AppearanceSettings(context: Context) {
     var style: AppStyle
         get() = enumOrDefault(prefs.getString(KEY_STYLE, null), AppStyle.MINIMAL)
         set(value) = prefs.edit { putString(KEY_STYLE, value.name) }
+
+    var color: ThemeColor
+        get() = enumOrDefault(prefs.getString(KEY_COLOR, null), ThemeColor.STYLE)
+        set(value) = prefs.edit { putString(KEY_COLOR, value.name) }
+
+    var pureBlack: Boolean
+        get() = prefs.getBoolean(KEY_PURE_BLACK, false)
+        set(value) = prefs.edit { putBoolean(KEY_PURE_BLACK, value) }
 
     var effectsEnabled: Boolean
         get() = prefs.getBoolean(KEY_EFFECTS, true)
@@ -109,7 +150,9 @@ class AppearanceSettings(context: Context) {
         if (animationIds == null) remove(key) else putString(key, animationIds.joinToString(","))
     }
 
-    fun current() = AppearanceState(themeMode, style, effectsEnabled, translateTitles, femmeAnimations, songGrid, gridSize, player)
+    fun current() = AppearanceState(
+        themeMode, style, color, pureBlack, effectsEnabled, translateTitles, femmeAnimations, songGrid, gridSize, player,
+    )
 
     /** Giá trị hiện tại, rồi giá trị mới mỗi khi có thay đổi. */
     fun stateFlow(): Flow<AppearanceState> = callbackFlow {
@@ -126,6 +169,8 @@ class AppearanceSettings(context: Context) {
         const val FILE_NAME = "appearance_settings"
         const val KEY_THEME_MODE = "theme_mode"
         const val KEY_STYLE = "style"
+        const val KEY_COLOR = "theme_color"
+        const val KEY_PURE_BLACK = "pure_black"
         const val KEY_EFFECTS = "effects"
         const val KEY_TRANSLATE_TITLES = "translate_titles"
         const val KEY_SONG_GRID = "song_grid"

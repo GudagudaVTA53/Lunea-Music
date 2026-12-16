@@ -40,6 +40,14 @@ class Net {
 
     suspend fun image(url: String): ByteArray = bytes(url, emptyMap(), null, "", MAX_IMAGE)
 
+    /** Địa chỉ mà [url] chuyển tới, không đi theo. null khi trang không chuyển đi đâu. */
+    suspend fun redirectOf(url: String): String? {
+        awaitTurn(URL(url).host)
+        val reply = withContext(Dispatchers.IO) { once(URL(url), emptyMap(), null, "", MAX_TEXT) }
+        if (reply.code == 429 || reply.code >= 500) throw HttpFailure(reply.code)
+        return reply.location.takeIf { reply.code in 300..399 }
+    }
+
     private suspend fun bytes(url: String, headers: Map<String, String>, body: ByteArray?, type: String, max: Int): ByteArray {
         var attempt = 0
         while (true) {
