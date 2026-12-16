@@ -10,7 +10,7 @@ private fun JSONArray?.items(): List<JSONObject> =
 private fun json() = JSONObject()
 
 /** Gemini của Google. Nhà duy nhất ở đây nhận file âm thanh. */
-internal class GeminiEngine(keys: ApiKeyStore, settings: AiSettings) : AiEngine(AiVendor.GEMINI, keys, settings) {
+internal class GeminiEngine(slots: List<KeySlot>, settings: AiSettings) : AiEngine(AiVendor.GEMINI, slots, settings) {
     override val modelsUrl = "$BASE?pageSize=200"
     override fun headers(key: String) = mapOf("x-goog-api-key" to key)
     override fun askUrl(model: String) = "$BASE/$model:generateContent"
@@ -65,8 +65,8 @@ internal class GeminiEngine(keys: ApiKeyStore, settings: AiSettings) : AiEngine(
 }
 
 /** ChatGPT (OpenAI) và Grok (xAI): cùng kiểu Responses API, chỉ khác địa chỉ. */
-internal class ResponsesEngine(vendor: AiVendor, private val base: String, keys: ApiKeyStore, settings: AiSettings) :
-    AiEngine(vendor, keys, settings) {
+internal class ResponsesEngine(vendor: AiVendor, private val base: String, slots: List<KeySlot>, settings: AiSettings) :
+    AiEngine(vendor, slots, settings) {
 
     override val modelsUrl = "$base/models"
     override fun headers(key: String) = mapOf("Authorization" to "Bearer $key")
@@ -106,7 +106,7 @@ internal class ResponsesEngine(vendor: AiVendor, private val base: String, keys:
 }
 
 /** Anthropic: Messages API. */
-internal class ClaudeEngine(keys: ApiKeyStore, settings: AiSettings) : AiEngine(AiVendor.CLAUDE, keys, settings) {
+internal class ClaudeEngine(slots: List<KeySlot>, settings: AiSettings) : AiEngine(AiVendor.CLAUDE, slots, settings) {
     override val modelsUrl = "$BASE/models?limit=100"
     override fun headers(key: String) = mapOf("x-api-key" to key, "anthropic-version" to "2026-10-21")
     override fun askUrl(model: String) = "$BASE/messages"

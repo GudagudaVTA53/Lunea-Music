@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.nghenhac.app.data.ai.AiHub
 import com.nghenhac.app.data.ai.AiVendor
 import com.nghenhac.app.data.ai.KeyCheckState
 import kotlin.math.roundToInt
@@ -115,7 +116,7 @@ internal fun AiScreen(onClose: () -> Unit, viewModel: KeysViewModel = viewModel(
                             vendor = vendor,
                             handle = handle,
                             on = vendor !in prefs.off,
-                            tail = tails[vendor],
+                            tails = tails[vendor].orEmpty(),
                             check = checks[vendor] ?: KeyCheckState(),
                             model = prefs.model.getValue(vendor),
                             models = prefs.models[vendor].orEmpty(),
@@ -135,7 +136,7 @@ private fun VendorCard(
     vendor: AiVendor,
     handle: Modifier,
     on: Boolean,
-    tail: String?,
+    tails: Map<Int, String>,
     check: KeyCheckState,
     model: String,
     models: List<String>,
@@ -151,7 +152,7 @@ private fun VendorCard(
                     Text(vendor.label, style = MaterialTheme.typography.titleMedium)
                     val result = check.result
                     when {
-                        tail == null -> Text(
+                        tails.isEmpty() -> Text(
                             "Chưa có khóa",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -161,19 +162,14 @@ private fun VendorCard(
                     }
                 }
                 Switch(
-                    checked = on && tail != null,
-                    enabled = tail != null,
+                    checked = on && tails.isNotEmpty(),
+                    enabled = tails.isNotEmpty(),
                     onCheckedChange = { viewModel.hub.settings.setOn(vendor, it) },
                 )
             }
             if (open) {
-                KeyField(
-                    label = "Khóa ${vendor.label}",
-                    tail = tail,
-                    onSave = { text, done -> viewModel.saveAi(vendor, text, done) },
-                    onClear = { viewModel.clearAi(vendor) },
-                )
-                if (tail != null) {
+                SavedKeys(vendor, tails, check, viewModel)
+                if (tails.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         ModelPicker(model, models) { viewModel.hub.settings.setModel(vendor, it) }
                         Box(Modifier.weight(1f))
@@ -182,6 +178,40 @@ private fun VendorCard(
                 }
             }
         }
+    }
+}
+
+/** Các khóa đã lưu và ô dán khóa. Có khóa rồi thì phải bấm mới hiện ô thêm khóa dự phòng. */
+@Composable
+private fun SavedKeys(vendor: AiVendor, tails: Map<Int, String>, check: KeyCheckState, viewModel: KeysViewModel) {
+    var adding by rememberSaveable { mutableStateOf(false) }
+    tails.toSortedMap().forEach { (index, tail) ->
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("••••$tail", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = 12.dp))
+            Box(Modifier.weight(1f)) { if (tails.size > 1) check.results[index]?.let { CheckResult(it) } }
+            TextButton(onClick = { viewModel.clearAi(vendor, index) }) { Text("Xóa") }
+        }
+    }
+    if (tails.isEmpty() || adding) {
+        KeyField(
+            label = if (tails.isEmpty()) "Khóa ${vendor.label}" else "Khóa dự phòng",
+            onSave = { text, done ->
+                viewModel.saveAi(vendor, text) { ok ->
+                    if (ok) adding = false
+                    done(ok)
+                }
+            },
+        )
+    } else if (tails.size < AiHub.MAX_KEYS) {
+        TextButton(onClick = { adding = true }) { Text("Thêm khóa dự phòng") }
+    }
+    if (adding || tails.size > 1) {
+        Text(
+            "Dùng nhiều khóa để vượt giới hạn có thể trái điều khoản của ${vendor.label}.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(vertical = 8.dp),
+        )
     }
 }
 

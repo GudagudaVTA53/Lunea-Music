@@ -19,22 +19,22 @@ import kotlinx.coroutines.launch
 /** Khóa của các nhà AI và các trang thông tin. Màn hình chỉ biết 4 ký tự cuối. */
 class KeysViewModel(val hub: AiHub, val sources: SourceSettings) : ViewModel() {
 
-    private val _aiTails = MutableStateFlow<Map<AiVendor, String?>>(emptyMap())
-    val aiTails: StateFlow<Map<AiVendor, String?>> = _aiTails.asStateFlow()
+    private val _aiTails = MutableStateFlow<Map<AiVendor, Map<Int, String>>>(emptyMap())
+    val aiTails: StateFlow<Map<AiVendor, Map<Int, String>>> = _aiTails.asStateFlow()
 
     private val _sourceTails = MutableStateFlow<Map<SourceKey, String?>>(emptyMap())
     val sourceTails: StateFlow<Map<SourceKey, String?>> = _sourceTails.asStateFlow()
 
     init {
         viewModelScope.launch {
-            AiVendor.entries.forEach { v -> readTail(v) }
+            AiVendor.entries.forEach { v -> readTails(v) }
             SourceKey.entries.forEach { k -> readTail(k) }
         }
     }
 
-    private suspend fun readTail(vendor: AiVendor) {
-        val tail = hub.keys(vendor).tail()
-        _aiTails.update { it + (vendor to tail) }
+    private suspend fun readTails(vendor: AiVendor) {
+        val tails = hub.tails(vendor)
+        _aiTails.update { it + (vendor to tails) }
     }
 
     private suspend fun readTail(key: SourceKey) {
@@ -45,15 +45,16 @@ class KeysViewModel(val hub: AiHub, val sources: SourceSettings) : ViewModel() {
     fun saveAi(vendor: AiVendor, text: String, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             val saved = hub.saveKey(vendor, text)
-            if (saved) readTail(vendor)
+            if (saved) readTails(vendor)
             onResult(saved)
             if (saved) hub.check(vendor)
         }
     }
 
-    fun clearAi(vendor: AiVendor) {
-        hub.clearKey(vendor)
-        _aiTails.update { it + (vendor to null) }
+    fun clearAi(vendor: AiVendor, index: Int) {
+        hub.clearKey(vendor, index)
+        _aiTails.update { it + (vendor to it[vendor].orEmpty() - index) }
+        viewModelScope.launch { hub.check(vendor) }
     }
 
     /** Mở màn hình AI thì tự xem các khóa còn dùng được không. */

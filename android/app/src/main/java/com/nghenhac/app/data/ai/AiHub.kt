@@ -58,19 +58,24 @@ class AiSettings(context: Context) {
     }
 }
 
-/** Lần kiểm tra khóa gần nhất. */
-data class KeyCheckState(val running: Boolean = false, val result: KeyCheck? = null)
+/** Lần kiểm tra gần nhất của các khóa một nhà, theo số thứ tự khóa. */
+data class KeyCheckState(val running: Boolean = false, val results: Map<Int, KeyCheck> = emptyMap()) {
+    /** Kết quả tốt nhất: còn một khóa dùng được là nhà đó dùng được. */
+    val result: KeyCheck? get() = results.values.minByOrNull { it.state }
+}
 
 /**
  * Cửa chung để mọi tính năng hỏi AI. Hỏi lần lượt các nhà đang bật theo thứ tự người dùng xếp:
- * nhà đầu hết lượt, hết tiền, khóa hỏng hay mất kết nối thì sang nhà kế tiếp.
+ * nhà đầu đã thử hết khóa mà vẫn hết lượt, hết tiền, khóa hỏng hay mất kết nối thì sang nhà kế tiếp.
  * Chỉ lên mạng khi người dùng bấm, hoặc khi đang mở trang Lời mà bật Vietsub.
  */
 class AiHub(context: Context, scope: CoroutineScope) {
     val settings = AiSettings(context)
 
     private val engines: Map<AiVendor, AiEngine> = AiVendor.entries.associateWith { vendor ->
-        val keys = ApiKeyStore(context, vendor.keyFile)
+        val keys = List(MAX_KEYS) { i ->
+            KeySlot(ApiKeyStore(context, if (i == 0) vendor.keyFile else "${vendor.keyFile}_${i + 1}"), vendor.requestsPerMinute)
+        }
         when (vendor) {
             AiVendor.GEMINI -> GeminiEngine(keys, settings)
             AiVendor.OPENAI -> ResponsesEngine(vendor, "https://api.openai.com/v1", keys, settings)
@@ -80,11 +85,11 @@ class AiHub(context: Context, scope: CoroutineScope) {
     }
 
     private fun usable(prefs: AiPrefs) =
-        prefs.order.filter { it !in prefs.off }.map(engines::getValue).filter { it.keys.hasKey.value }
+        prefs.order.filter { it !in prefs.off }.map(engines::getValue).filter { it.hasKey }
 
     /** Có ít nhất một nhà đang bật và đã có khóa. */
     val ready: StateFlow<Boolean> =
-        combine(engines.values.map { it.keys.hasKey } + settings.state) { usable(settings.state.value).isNotEmpty() }
+        combine(engines.values.flatMap { engine -> engine.slots.map { it.store.hasKey } } + settings.state) { usable(settings.state.value).isNotEmpty() }
             .stateIn(scope, SharingStarted.Eagerly, usable(settings.state.value).isNotEmpty())
 
     val canHear: Boolean get() = usable(settings.state.value).any { it.vendor.hearsAudio }
@@ -117,10 +122,15 @@ class AiHub(context: Context, scope: CoroutineScope) {
     private val locks = AiVendor.entries.associateWith { Mutex() }
     private val checkedAt = HashMap<AiVendor, Long>()
 
-    fun keys(vendor: AiVendor): ApiKeyStore = engines.getValue(vendor).keys
+    /** 4 ký tự cuối của các khóa đã lưu, theo số thứ tự khóa. */
+    suspend fun tails(vendor: AiVendor): Map<Int, String> =
+        engines.getValue(vendor).slots.mapIndexedNotNull { i, slot -> slot.store.tail()?.let { i to it } }.toMap()
 
+    /** Lưu vào chỗ trống đầu tiên. Khóa đã có sẵn thì thôi. */
     suspend fun saveKey(vendor: AiVendor, raw: String): Boolean {
-        val saved = keys(vendor).save(raw)
+        val slots = engines.getValue(vendor).slots
+        if (slots.any { it.store.load() == raw.trim() }) return true
+        val saved = slots.firstOrNull { !it.filled }?.store?.save(raw) ?: false
         if (saved) {
             forget(vendor)
             settings.setOn(vendor, true)
@@ -128,13 +138,13 @@ class AiHub(context: Context, scope: CoroutineScope) {
         return saved
     }
 
-    fun clearKey(vendor: AiVendor) {
-        keys(vendor).clear()
+    fun clearKey(vendor: AiVendor, index: Int) {
+        engines.getValue(vendor).slots[index].store.clear()
         forget(vendor)
     }
 
     private fun forget(vendor: AiVendor) {
-        engines.getValue(vendor).forgetTrouble()
+        engines.getValue(vendor).slots.forEach { it.forgetTrouble() }
         checkedAt.remove(vendor)
         set(vendor, KeyCheckState())
     }
@@ -149,21 +159,24 @@ class AiHub(context: Context, scope: CoroutineScope) {
      */
     suspend fun check(vendor: AiVendor, again: Boolean = false) = locks.getValue(vendor).withLock {
         val engine = engines.getValue(vendor)
-        if (!engine.keys.hasKey.value) return@withLock
+        if (!engine.hasKey) return@withLock
         val old = _checks.value.getValue(vendor)
         val fresh = old.result != null && SystemClock.elapsedRealtime() - (checkedAt[vendor] ?: 0L) < KEEP_MS
         if (fresh && !again) return@withLock
         set(vendor, old.copy(running = true))
         var new = old.copy(running = false)
         try {
-            new = KeyCheckState(result = engine.checkKey(withQuota = again))
+            val results = LinkedHashMap<Int, KeyCheck>()
+            engine.slots.forEachIndexed { i, slot -> if (slot.filled) results[i] = engine.checkKey(slot, withQuota = again) }
+            new = KeyCheckState(results = results)
             checkedAt[vendor] = SystemClock.elapsedRealtime()
         } finally {
             set(vendor, new)
         }
     }
 
-    private companion object {
-        const val KEEP_MS = 5 * 60_000L
+    companion object {
+        const val MAX_KEYS = 5
+        private const val KEEP_MS = 5 * 60_000L
     }
 }

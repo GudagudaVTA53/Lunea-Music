@@ -1,11 +1,8 @@
 package com.nghenhac.app.data.ai
 
-import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONException
@@ -22,7 +19,7 @@ import kotlin.coroutines.resumeWithException
  * phần chờ lượt, thử lại, báo lỗi dùng chung ở đây.
  * Không ghi khóa hay nội dung gửi đi ra log.
  */
-abstract class AiEngine(val vendor: AiVendor, val keys: ApiKeyStore, private val settings: AiSettings) {
+abstract class AiEngine(val vendor: AiVendor, val slots: List<KeySlot>, private val settings: AiSettings) {
 
     /** Câu trả lời thô: chữ và các trang web đã dùng. */
     protected class Answer(val text: String, val links: List<AiLink> = emptyList())
@@ -41,22 +38,60 @@ abstract class AiEngine(val vendor: AiVendor, val keys: ApiKeyStore, private val
     protected open fun next(sent: JSONObject, reply: JSONObject): JSONObject? = null
 
     val model: String get() = settings.model(vendor)
-    private val name get() = "${vendor.label} · $model"
+
+    val hasKey: Boolean get() = slots.any { it.filled }
+
+    /** Còn phải nghỉ bao lâu vì hết lượt hay khóa hỏng, tính theo khóa rảnh sớm nhất. 0 = dùng được ngay. */
+    val restLeftMs: Long get() = choices().minOfOrNull { (slot, model) -> slot.restLeftMs(model) } ?: 0L
+
+    /** Thứ tự thử: mọi khóa với model đang chọn, rồi mọi khóa với model nhẹ hơn. */
+    private fun choices(): List<Pair<KeySlot, String>> {
+        val filled = slots.filter { it.filled }
+        return listOfNotNull(model, lighterModel()).flatMap { model -> filled.map { it to model } }
+    }
+
+    /** Model khác rẻ bằng hoặc rẻ hơn model đang chọn. */
+    private fun lighterModel(): String? {
+        fun tier(name: String) = vendor.cheapWords.indexOfFirst { it in name }.let { if (it < 0) vendor.cheapWords.size else it }
+        val limit = tier(model).coerceAtMost(vendor.cheapWords.lastIndex)
+        return settings.state.value.models[vendor].orEmpty().filter { it != model && tier(it) <= limit }.minByOrNull(::tier)
+    }
 
     /**
-     * Gửi yêu cầu và nhận JSON.
+     * Gửi yêu cầu và nhận JSON. Khóa hết lượt, hỏng hay máy chủ bận thì thử khóa kế tiếp.
      * @param patient true: không còn nhà nào khác, nên khi quá tải thì đợi rồi thử lại.
      */
     suspend fun ask(request: AiRequest, patient: Boolean): AiReply {
-        val key = keys.load() ?: throw trouble(AiTrouble.KEY)
-        var model = model
+        val choices = choices()
+        if (choices.isEmpty()) throw trouble(AiTrouble.KEY)
+        var last: AiException? = null
+        if (choices.size > 1) {
+            for ((slot, model) in choices) {
+                if (slot.restLeftMs(model) > 0) continue
+                try {
+                    return send(slot, model, request, patient = false)
+                } catch (e: AiException) {
+                    if (e.trouble !in TRY_NEXT) throw e
+                    last = e
+                }
+            }
+            if (!patient && last != null) throw last
+        }
+        val (slot, model) = choices.filter { it.first.filled }.minByOrNull { (slot, model) -> slot.restLeftMs(model) }
+            ?: throw last ?: trouble(AiTrouble.KEY)
+        return send(slot, model, request, patient)
+    }
+
+    private suspend fun send(slot: KeySlot, firstModel: String, request: AiRequest, patient: Boolean): AiReply {
+        val key = slot.store.load() ?: throw trouble(AiTrouble.KEY)
+        var model = firstModel
         var pickedAgain = false
         var sent = body(request, model)
         var attempt = 0
         var rounds = 0
         while (true) {
             attempt++
-            awaitSlot(patient)
+            if (!slot.awaitTurn(model, if (patient) MAX_WAIT_MS else 0L)) throw trouble(slot.trouble(model) ?: AiTrouble.BUSY)
             val reply = try {
                 post(key, askUrl(model), sent.toString().toByteArray(), slow = request.web || request.hasAudio)
             } catch (_: IOException) {
@@ -78,12 +113,12 @@ abstract class AiEngine(val vendor: AiVendor, val keys: ApiKeyStore, private val
                     attempt = 0
                     continue
                 }
-                return parse(json)
+                return parse(json, model)
             }
             val kind = troubleOf(reply)
             when (kind) {
                 AiTrouble.BUSY -> {
-                    rest(reply.retryAfterMs ?: DEFAULT_BUSY_MS, kind)
+                    slot.rest(reply.retryAfterMs ?: DEFAULT_BUSY_MS, kind, model)
                     if (!patient || attempt > BUSY_RETRIES) throw trouble(kind)
                 }
                 AiTrouble.SERVER -> {
@@ -98,20 +133,20 @@ abstract class AiEngine(val vendor: AiVendor, val keys: ApiKeyStore, private val
                     sent = body(request, model)
                 }
                 else -> {
-                    if (kind == AiTrouble.MONEY || kind == AiTrouble.DAILY) rest(LONG_REST_MS, kind)
-                    if (kind == AiTrouble.KEY || kind == AiTrouble.BLOCKED) rest(KEY_REST_MS, kind)
+                    if (kind == AiTrouble.MONEY || kind == AiTrouble.DAILY) slot.rest(LONG_REST_MS, kind, model)
+                    if (kind == AiTrouble.KEY || kind == AiTrouble.BLOCKED) slot.rest(KEY_REST_MS, kind, model)
                     throw trouble(kind)
                 }
             }
         }
     }
 
-    private fun parse(json: JSONObject): AiReply = try {
+    private fun parse(json: JSONObject, model: String): AiReply = try {
         val answer = read(json)
         // Có nhà viết thêm vài chữ quanh JSON khi tra web.
         val from = answer.text.indexOf('{')
         val to = answer.text.lastIndexOf('}')
-        AiReply(JSONObject(answer.text.substring(from, to + 1)), answer.links.distinctBy { it.url }.take(8), name)
+        AiReply(JSONObject(answer.text.substring(from, to + 1)), answer.links.distinctBy { it.url }.take(8), "${vendor.label} · $model")
     } catch (_: JSONException) {
         throw trouble(AiTrouble.ANSWER)
     } catch (_: IndexOutOfBoundsException) {
@@ -122,19 +157,18 @@ abstract class AiEngine(val vendor: AiVendor, val keys: ApiKeyStore, private val
      * Kiểm tra khóa bằng cách hỏi danh sách model (không tốn lượt), nhân tiện chọn lại model nếu model cũ không còn.
      * @param withQuota gửi thêm một câu cực ngắn để biết còn lượt hay không.
      */
-    suspend fun checkKey(withQuota: Boolean): KeyCheck {
-        val key = keys.load() ?: return KeyCheck(KeyCheck.State.BAD, "Chưa có khóa")
+    suspend fun checkKey(slot: KeySlot, withQuota: Boolean): KeyCheck {
+        val key = slot.store.load() ?: return KeyCheck(KeyCheck.State.BAD, "Chưa có khóa")
         return try {
             val reply = request(key, modelsUrl, null, slow = false)
             if (reply.code != 200) return describe(reply)
             useModels(reply.body)
-            // Khóa đọc được danh sách model tức là khóa hết bị chặn.
-            if (lastTrouble == AiTrouble.KEY || lastTrouble == AiTrouble.BLOCKED) forgetTrouble()
+            slot.unblock()
             if (!withQuota) return GOOD
             val ping = post(key, askUrl(model), pingBody(model).toString().toByteArray(), slow = false)
-            if (ping.code == 429) rest(ping.retryAfterMs ?: DEFAULT_BUSY_MS, troubleOf(ping))
+            if (ping.code == 429) slot.rest(ping.retryAfterMs ?: DEFAULT_BUSY_MS, troubleOf(ping), model)
             if (ping.code == 200) {
-                forgetTrouble()
+                slot.forgetTrouble()
                 GOOD
             } else describe(ping)
         } catch (_: IOException) {
@@ -207,46 +241,6 @@ abstract class AiEngine(val vendor: AiVendor, val keys: ApiKeyStore, private val
         return KeyCheck(state, words(kind))
     }
 
-    // ---------------------------------------------------------------- giới hạn lượt
-
-    private val slotLock = Mutex()
-    private val recent = ArrayDeque<Long>()
-
-    @Volatile private var restUntil = 0L
-
-    @Volatile private var lastTrouble: AiTrouble? = null
-
-    /** Còn phải nghỉ bao lâu vì hết lượt hay khóa hỏng. 0 = dùng được ngay. */
-    val restLeftMs: Long get() = (restUntil - SystemClock.elapsedRealtime()).coerceAtLeast(0)
-
-    /** Đổi khóa thì lỗi của khóa cũ không còn đúng. */
-    fun forgetTrouble() {
-        restUntil = 0
-        lastTrouble = null
-    }
-
-    private fun rest(ms: Long, kind: AiTrouble) {
-        restUntil = maxOf(restUntil, SystemClock.elapsedRealtime() + ms.coerceAtLeast(1_000))
-        lastTrouble = kind
-    }
-
-    /** Chờ tới lượt: không quá số lượt cho phép trong 60 giây. Nghỉ quá lâu thì báo lỗi luôn. */
-    private suspend fun awaitSlot(patient: Boolean) {
-        while (true) {
-            if (restLeftMs > if (patient) MAX_WAIT_MS else 0L) throw trouble(lastTrouble ?: AiTrouble.BUSY)
-            val wait = slotLock.withLock {
-                val now = SystemClock.elapsedRealtime()
-                while (recent.isNotEmpty() && now - recent.first() >= MINUTE_MS) recent.removeFirst()
-                val full = if (recent.size >= vendor.requestsPerMinute) recent.first() + MINUTE_MS - now else 0L
-                val w = maxOf(full, restUntil - now)
-                if (w <= 0) recent.addLast(now)
-                w
-            }
-            if (wait <= 0) return
-            delay(wait)
-        }
-    }
-
     // ------------------------------------------------------------------------ mạng
 
     private class Reply(val code: Int, val body: String, val retryAfterMs: Long?)
@@ -288,7 +282,11 @@ abstract class AiEngine(val vendor: AiVendor, val keys: ApiKeyStore, private val
 
     private companion object {
         val GOOD = KeyCheck(KeyCheck.State.GOOD, "Khóa dùng được")
-        const val MINUTE_MS = 60_000L
+
+        /** Lỗi của riêng một khóa, một model hay máy chủ bận: đổi khóa hoặc model thì còn cơ hội. */
+        val TRY_NEXT = setOf(
+            AiTrouble.KEY, AiTrouble.BLOCKED, AiTrouble.MONEY, AiTrouble.DAILY, AiTrouble.BUSY, AiTrouble.MODEL, AiTrouble.SERVER,
+        )
         const val CONNECT_TIMEOUT_MS = 30_000
         const val READ_TIMEOUT_MS = 90_000
         const val SLOW_TIMEOUT_MS = 180_000

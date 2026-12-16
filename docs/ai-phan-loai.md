@@ -11,13 +11,22 @@ Dùng được Gemini, ChatGPT, Grok. App chỉ lên mạng khi bấm nút AI ho
 
 Sao chép khóa rồi vào **Cài đặt** → **Nâng cao** → **AI** → bấm tên nhà → **Dán**. Hiện "Đã lưu ••••" kèm 4 ký tự cuối là xong.
 
-Mỗi nhà một khóa. Kéo tay nắm để xếp thứ tự: nhà trên hết lượt, hết tiền, khóa hỏng hay lỗi mạng thì app tự hỏi nhà dưới.
+Kéo tay nắm để xếp thứ tự: nhà trên hết lượt, hết tiền, khóa hỏng hay lỗi mạng thì app tự hỏi nhà dưới.
 App chọn sẵn model rẻ, bấm vào tên model để đổi.
 
 App tự kiểm tra khóa khi vừa dán và khi mở màn hình AI (nhiều nhất 5 phút một lần). Xanh là dùng được, vàng là đang hết lượt, đỏ là khóa hỏng hoặc bị chặn, xám là chưa biết. Bấm **Kiểm tra lại** thì app xem thêm còn lượt hay không, tốn một lượt rất nhỏ.
 
 Muốn gỡ: bấm **Xóa** ở cùng chỗ đó. Nếu nghi khóa bị lộ thì xóa luôn khóa trên trang của nhà đó.
 Khóa được mã hóa bằng Android Keystore, chỉ nằm trong máy. Đừng gửi khóa vào chat, Git hay ảnh chụp màn hình.
+
+## Khóa dự phòng
+Mỗi nhà thường chỉ cần một khóa. Muốn thêm thì bấm **Thêm khóa dự phòng**, tối đa 5 khóa mỗi nhà. Thứ tự thử khi gặp lỗi:
+1. Khóa hết lượt, hết tiền hoặc hỏng: chuyển ngay sang khóa kế tiếp. Máy chủ bận: thử lại một lần rồi mới chuyển.
+2. Hết khóa: thử lại với model rẻ bằng hoặc rẻ hơn của cùng nhà, nếu có.
+3. Vẫn không được: sang nhà AI kế tiếp. Không còn nhà nào thì đợi hết thời gian nghỉ (tối đa 2 phút) rồi thử lại.
+
+Dùng nhiều khóa để vượt giới hạn có thể trái điều khoản của nhà cung cấp.
+Gemini tính giới hạn theo project, nên nhiều khóa trong cùng một project vẫn chung một hạn mức ([tài liệu của Google](https://ai.google.dev/gemini-api/docs/rate-limits)).
 
 ## Gửi gì cho AI
 - Phân loại: tên bài, nghệ sĩ, album, tên file, tên thư mục, nhịp và độ mạnh app đo được.
@@ -53,5 +62,5 @@ nên câu trả lời về tone có thể sai. Cuộc trò chuyện không đư�
 - App tự nhận bài có tên giọng ở chỗ nghệ sĩ hoặc sau "feat." (như "feat. 初音ミク"). Bài không ghi tên giọng thì cần AI. Bài AI chưa xét Vocaloid thì bấm "Phân loại lại".
 
 ## Trong code
-`data/ai/`: `AiHub.kt` (thứ tự các nhà, khóa), `AiEngine.kt` và `AiEngines.kt` (gọi API từng nhà, giới hạn lượt), `AiVendor.kt` (tên model), `AiPrompts.kt` (lời dặn AI), `AiRepository.kt`, `ApiKeyStore.kt`.
+`data/ai/`: `AiHub.kt` (thứ tự các nhà, khóa), `KeySlot.kt` (từng khóa, giới hạn lượt), `AiEngine.kt` và `AiEngines.kt` (gọi API từng nhà), `AiVendor.kt` (tên model), `AiPrompts.kt` (lời dặn AI), `AiRepository.kt`, `ApiKeyStore.kt`.
 Đoán bộ theo thư mục: `data/sorting/SongSource.kt`. Nhận giọng Vocaloid: `data/sorting/Vocaloid.kt`. Chia bộ: `ui/library/SourceGroups.kt`.

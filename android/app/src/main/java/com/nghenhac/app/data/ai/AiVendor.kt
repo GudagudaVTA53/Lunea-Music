@@ -2,10 +2,10 @@ package com.nghenhac.app.data.ai
 
 import org.json.JSONObject
 
-/** Các nhà AI dùng được. Mỗi nhà đúng một khóa của người dùng. */
+/** Các nhà AI dùng được. Mỗi nhà một khóa, thêm được khóa dự phòng. */
 enum class AiVendor(
     val label: String,
-    /** Nơi cất khóa. Đổi tên thì khóa đã lưu trên máy không đọc lại được. */
+    /** Nơi cất khóa, khóa dự phòng thêm đuôi _2, _3... Đổi tên thì khóa đã lưu trên máy không đọc lại được. */
     val keyFile: String,
     /** Model rẻ và nhanh dùng sẵn. Tên không còn thì app tự chọn model khác trong danh sách của nhà đó. */
     val defaultModel: String,

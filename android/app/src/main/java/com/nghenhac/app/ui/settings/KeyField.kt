@@ -67,10 +67,10 @@ internal fun SettingsPage(title: String, onClose: () -> Unit, content: @Composab
 @Composable
 internal fun KeyField(
     label: String,
-    /** 4 ký tự cuối của khóa đã lưu, null = chưa có khóa. */
-    tail: String?,
     onSave: (String, onResult: (Boolean) -> Unit) -> Unit,
-    onClear: () -> Unit,
+    /** 4 ký tự cuối của khóa đã lưu, null = chưa có khóa hoặc khóa hiện ở chỗ khác. */
+    tail: String? = null,
+    onClear: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val focus = LocalFocusManager.current

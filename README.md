@@ -17,11 +17,11 @@ Nghe nhạc trong máy và YouTube Music, **dịch lời bài hát sang tiếng 
 ## Tải về
 
 <p align="center">
-  <a href="../../releases/latest/download/Lunea.apk"><img src="docs/images/nut-tai-apk.png" width="300" alt="Tải APK Lunéa cho Android" /></a>
+  <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases/latest/download/Lunea.apk"><img src="docs/images/nut-tai-apk.png" width="300" alt="Tải APK Lunéa cho Android" /></a>
 </p>
 
 <p align="center">
-  Phiên bản hiện tại: <b>v1.0</b> · Android 8.0 trở lên · <a href="../../releases">Các bản khác</a>
+  Phiên bản hiện tại: <b>v1.1</b> · Android 8.0 trở lên · <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases">Các bản khác</a>
 </p>
 
 Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy có thể hỏi quyền cài app từ nguồn này, bấm Cho phép.
@@ -89,6 +89,7 @@ Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy 
 
 ## Tài liệu
 
+- [Lịch sử cập nhật](CHANGELOG.md)
 - [Build từ mã nguồn](docs/build.md)
 - [Cấu trúc dự án](docs/cau-truc-du-an.md)
 - [Lọc và Tự sắp xếp](docs/tu-sap-xep.md)
