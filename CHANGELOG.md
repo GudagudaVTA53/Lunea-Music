@@ -1,6 +1,6 @@
 # Lịch sử cập nhật
 
-## Chưa phát hành
+## v1.4 (17/12/2026)
 - Giao diện Lunéa với hai màu Sakura Dream và Yoru Night, nền hoa rơi và trời sao, có mascot. App chuyển sang kiểu này ở lần mở đầu.
 - Trang chủ mới: lời chào theo giờ, nhạc theo tâm trạng, nghe gần đây, lâu rồi chưa nghe.
 - Thư viện gộp album, nghệ sĩ, playlist, yêu thích, lọc và bộ sưu tập. Vocaloid chia theo ca sĩ.
