@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget, giao diện tối -->
+    <color name="widget_background">#FF1F1F1F</color>
+    <color name="widget_text_primary">#FFFFFFFF</color>
+    <color name="widget_text_secondary">#FFB3B3B3</color>
+    <color name="widget_icon">#FFFFFFFF</color>
+    <color name="widget_accent">#FFB69DF8</color>
+    <color name="widget_on_accent">#FF1C1033</color>
+    <color name="widget_minimal_accent">#FF1ED760</color>
+    <color name="widget_minimal_on_accent">#FF000000</color>
+</resources>

@@ -1,0 +1,58 @@
+# Chỉ những mục ghi dấu ! dưới đây được lên GitHub.
+# Thư mục khác trong D:\AppNhac (web, Album, Demo, tools, femme-hieu-ung...) đều ở lại máy.
+/*
+!/android/
+!/docs/
+!/README.md
+!/CHANGELOG.md
+!/LICENSE
+!/.gitignore
+!/.gitattributes
+
+# Bản web làm sau
+docs/web-ket-noi.md
+
+# Bản code cũ
+android/_da-bo-*/
+
+# Nhạc
+android/app/src/main/assets/builtin/
+*.mp3
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.opus
+*.wav
+*.wma
+*.ape
+*.alac
+*.aiff
+*.dsf
+*.cue
+*.lrc
+
+# Khóa ký app, mật khẩu
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+*.pem
+*.p12
+
+# File máy tự sinh
+android/.gradle/
+android/.kotlin/
+android/.idea/
+android/build/
+android/app/build/
+android/app/release/
+android/captures/
+android/local.properties
+*.apk
+*.aab
+*.iml
+Thumbs.db
+desktop.ini
+.DS_Store
