@@ -13,6 +13,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import com.nghenhac.app.data.youtube.StreamKind
 import com.nghenhac.app.data.youtube.YouTubeStream
+import com.nghenhac.app.data.youtube.YouTubeStreamFailure
 import com.nghenhac.app.data.youtube.YouTubeStreams
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
@@ -76,8 +77,7 @@ private class YouTubeDataSource(private val streams: YouTubeStreams) : DataSourc
         position = dataSpec.position
         stream = resolve(null)
         openChunk()
-        val total = http.responseHeaders.entries.firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
-            ?.value?.firstOrNull()?.substringAfterLast('/')?.toLongOrNull()
+        val total = totalSize()
         end = when {
             dataSpec.length != C.LENGTH_UNSET.toLong() -> minOf(position + dataSpec.length, total ?: Long.MAX_VALUE)
             else -> total ?: C.LENGTH_UNSET.toLong()
@@ -117,6 +117,8 @@ private class YouTubeDataSource(private val streams: YouTubeStreams) : DataSourc
                         .setLength(if (end == C.LENGTH_UNSET.toLong()) size else minOf(size, end - position))
                         .build(),
                 )
+                val fileSize = totalSize()
+                if (end != C.LENGTH_UNSET.toLong() && spec.length == C.LENGTH_UNSET.toLong() && fileSize != null && fileSize != end) throw IOException("other file")
                 return
             } catch (e: HttpDataSource.InvalidResponseCodeException) {
                 if (e.responseCode !in REJECTED || ++tries > MAX_TRIES) throw e
@@ -124,6 +126,10 @@ private class YouTubeDataSource(private val streams: YouTubeStreams) : DataSourc
             }
         }
     }
+
+    private fun totalSize(): Long? = http.responseHeaders.entries
+        .firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
+        ?.value?.firstOrNull()?.substringAfterLast('/')?.toLongOrNull()
 
     private fun resolve(rejected: YouTubeStream?): YouTubeStream = try {
         runBlocking { streams.resolve(spec.uri.schemeSpecificPart, if (isVideo) StreamKind.VIDEO else StreamKind.AUDIO, rejected = rejected) }
@@ -145,12 +151,15 @@ private class YouTubeDataSource(private val streams: YouTubeStreams) : DataSourc
     private companion object {
         const val AUDIO_CHUNK = 1L shl 20
         const val VIDEO_CHUNK = 4L shl 20
-        const val MAX_TRIES = 2
+        const val MAX_TRIES = 4
         val REJECTED = setOf(403, 404, 410)
     }
 }
 
 /** Lỗi do bài YouTube không phát được, để trình phát tự qua bài. */
+internal fun PlaybackException.isUnavailable(): Boolean =
+    generateSequence(cause) { it.cause }.any { it is YouTubeStreamFailure && it.unavailable }
+
 internal fun PlaybackException.isStreamFailure(): Boolean =
     errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE &&
         errorCode != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED &&

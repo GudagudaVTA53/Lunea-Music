@@ -120,37 +120,47 @@ class YouTubeDownload(context: Context, params: WorkerParameters) : CoroutineWor
     /** Tải từng khúc, vì xin cả file một lần thì YouTube nhả rất chậm. Bị từ chối thì đổi nguồn và tải lại. */
     private suspend fun fetch(videoId: String, kind: StreamKind, height: Int, file: File, url: (YouTubeStream) -> String) {
         var stream = streams.resolve(videoId, kind, height)
+        val part = Part()
         var tries = 0
         while (true) {
+            val before = part.position
             try {
-                return fetch(url(stream), stream.headers, file)
+                return fetch(url(stream), stream.headers, file, part)
             } catch (e: IOException) {
+                if (part.position > before) tries = 0
                 if (++tries > MAX_TRIES) throw e
                 stream = streams.resolve(videoId, kind, height, rejected = stream)
             }
         }
     }
 
-    private suspend fun fetch(url: String, headers: Map<String, String>, file: File) {
+    private class Part(var position: Long = 0L, var total: Long = Long.MAX_VALUE)
+
+    private suspend fun fetch(url: String, headers: Map<String, String>, file: File, part: Part) {
         RandomAccessFile(file, "rw").use { out ->
-            out.setLength(0)
-            var position = 0L
-            var total = Long.MAX_VALUE
-            while (position < total) {
+            out.setLength(part.position)
+            out.seek(part.position)
+            while (part.position < part.total) {
                 currentCoroutineContext().ensureActive()
                 val connection = URL(url).openConnection() as HttpURLConnection
                 try {
                     connection.connectTimeout = 15_000
                     connection.readTimeout = 15_000
                     headers.forEach(connection::setRequestProperty)
-                    connection.setRequestProperty("Range", "bytes=$position-${position + CHUNK - 1}")
+                    connection.setRequestProperty("Range", "bytes=${part.position}-${part.position + CHUNK - 1}")
                     if (connection.responseCode != HttpURLConnection.HTTP_PARTIAL) throw IOException("HTTP ${connection.responseCode}")
-                    total = connection.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                    val total = connection.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                         ?: throw IOException("no length")
+                    if (total != part.total && part.position > 0) {
+                        part.position = 0
+                        part.total = Long.MAX_VALUE
+                        throw IOException("other file")
+                    }
+                    part.total = total
                     val bytes = connection.inputStream.use { it.readBytes() }
                     if (bytes.isEmpty()) throw IOException("empty chunk")
                     out.write(bytes)
-                    position += bytes.size
+                    part.position += bytes.size
                 } finally {
                     connection.disconnect()
                 }
@@ -325,7 +335,7 @@ class YouTubeDownload(context: Context, params: WorkerParameters) : CoroutineWor
         private const val COVER_PX = 544
         private const val CHUNK = 4L shl 20
         private const val SAMPLE_BUFFER = 4 shl 20
-        private const val MAX_TRIES = 2
+        private const val MAX_TRIES = 4
         private const val WAIT_US = 10_000L
 
         fun start(context: Context, request: DownloadRequest, format: DownloadFormat) {

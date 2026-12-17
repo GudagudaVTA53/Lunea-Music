@@ -34,6 +34,7 @@ import com.nghenhac.app.ui.common.SongSortButton
 import com.nghenhac.app.ui.common.SortState
 import com.nghenhac.app.ui.common.formatDuration
 import com.nghenhac.app.ui.common.rememberSorted
+import com.nghenhac.app.ui.theme.corner
 
 /** Trang một album hoặc một nghệ sĩ: ảnh lớn, nút phát, danh sách bài. */
 @Composable
@@ -75,7 +76,7 @@ fun CollectionDetail(
                     uri = tracks.firstOrNull()?.contentUri,
                     title = title,
                     size = 200.dp,
-                    cornerRadius = if (roundArtwork) 100.dp else 8.dp,
+                    cornerRadius = if (roundArtwork) 100.dp else corner(8.dp, 20.dp),
                 )
                 Spacer(Modifier.height(16.dp))
                 Text(

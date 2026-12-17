@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.nghenhac.app.data.settings.MiniPlayerStyle
 import com.nghenhac.app.ui.common.Artwork
 import com.nghenhac.app.ui.theme.LocalStyle
+import com.nghenhac.app.ui.theme.corner
+import androidx.compose.foundation.shape.RoundedCornerShape
 
 /** Thanh phát nhỏ nổi phía trên thanh điều hướng. Chạm vào để mở trình phát lớn. */
 @Composable
@@ -54,7 +56,7 @@ fun MiniPlayer(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp),
-        shape = if (pill) CircleShape else MaterialTheme.shapes.small,
+        shape = if (pill) CircleShape else RoundedCornerShape(corner(0.dp, 18.dp)).takeIf { LocalStyle.current.spec.isLunea } ?: MaterialTheme.shapes.small,
         color = if (cover != null) lerp(base, cover, 0.4f) else base,
         border = if (LocalStyle.current.spec.isPlayful) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f))
@@ -67,7 +69,7 @@ fun MiniPlayer(
                 modifier = Modifier.padding(start = 8.dp, top = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(uri = state.artworkUri, title = state.title, size = 40.dp, cornerRadius = if (pill) 20.dp else 4.dp)
+                Artwork(uri = state.artworkUri, title = state.title, size = 40.dp, cornerRadius = if (pill) 20.dp else corner(4.dp, 12.dp))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(

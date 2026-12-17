@@ -70,6 +70,21 @@ import androidx.compose.foundation.layout.FlowRow
 import com.nghenhac.app.data.settings.CoverShape
 import com.nghenhac.app.data.settings.MiniPlayerStyle
 import com.nghenhac.app.data.settings.PlayerBackground
+import com.nghenhac.app.data.settings.PlayerFace
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayCircle
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.IconButton
 
 @Composable
 fun SettingsScreen(
@@ -78,9 +93,13 @@ fun SettingsScreen(
     onOpenFemmeAnimations: () -> Unit,
     onOpenAi: () -> Unit,
     onOpenSources: () -> Unit,
+    onOpenOrganize: () -> Unit,
+    onBack: () -> Unit,
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var opened by rememberSaveable { mutableStateOf<String?>(null) }
+    val open = { title: String? -> opened = title }
 
     Column(
         modifier = Modifier
@@ -91,123 +110,140 @@ fun SettingsScreen(
             .statusBarsPadding()
             .padding(horizontal = 16.dp),
     ) {
-        Text(
-            text = "Cài đặt",
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.padding(top = 12.dp, bottom = 8.dp),
-        )
-
-        Section("Giao diện")
-        Column(Modifier.selectableGroup()) {
-            Choice("Tối", state.themeMode == ThemeMode.DARK) { viewModel.setThemeMode(ThemeMode.DARK) }
-            Choice("Sáng", state.themeMode == ThemeMode.LIGHT) { viewModel.setThemeMode(ThemeMode.LIGHT) }
-            Choice("Theo máy", state.themeMode == ThemeMode.SYSTEM) { viewModel.setThemeMode(ThemeMode.SYSTEM) }
+        Row(Modifier.padding(top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Quay lại")
+            }
+            Text("Cài đặt", style = MaterialTheme.typography.headlineMedium)
         }
 
-        ColorPicker(state.color, state.style, viewModel::setColor)
-        if (state.themeMode != ThemeMode.LIGHT) {
+        SettingsGroup("Giao diện", Icons.Rounded.Palette, opened, open) {
+            StylePicker(selected = state.style, onSelect = viewModel::setStyle)
+            Column(Modifier.selectableGroup()) {
+                Choice(if (state.style == AppStyle.LUNEA) "Yoru Night" else "Tối", state.themeMode == ThemeMode.DARK) { viewModel.setThemeMode(ThemeMode.DARK) }
+                Choice(if (state.style == AppStyle.LUNEA) "Sakura Dream" else "Sáng", state.themeMode == ThemeMode.LIGHT) { viewModel.setThemeMode(ThemeMode.LIGHT) }
+                Choice("Theo máy", state.themeMode == ThemeMode.SYSTEM) { viewModel.setThemeMode(ThemeMode.SYSTEM) }
+            }
+
+            ColorPicker(state.color, state.style, viewModel::setColor)
+            if (state.themeMode != ThemeMode.LIGHT) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Đen tuyền", modifier = Modifier.weight(1f))
+                    Switch(checked = state.pureBlack, onCheckedChange = viewModel::setPureBlack)
+                }
+            }
+
+            if (state.style == AppStyle.LUNEA) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Mascot", modifier = Modifier.weight(1f))
+                    Switch(checked = state.mascot, onCheckedChange = viewModel::setMascot)
+                }
+            }
+            if (state.style != AppStyle.MINIMAL) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (state.style == AppStyle.LUNEA) "Nền động" else "Hiệu ứng", modifier = Modifier.weight(1f))
+                    Switch(checked = state.effectsEnabled, onCheckedChange = viewModel::setEffectsEnabled)
+                }
+            }
+            if (specFor(state.style).hasCharacter) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenFemmeAnimations)
+                        .padding(vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Hoạt cảnh Femme", modifier = Modifier.weight(1f))
+                    Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+                }
+            }
+        }
+
+        SettingsGroup("Danh sách bài", Icons.AutoMirrored.Rounded.QueueMusic, opened, open) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Phiên âm + tựa Việt", modifier = Modifier.weight(1f))
+                Switch(checked = state.translateTitles, onCheckedChange = viewModel::setTranslateTitles)
+            }
+            ChipChoice("Kiểu danh sách", listOf(false, true), state.songGrid, { if (it) "Lưới" else "Danh sách" }, viewModel::setSongGrid)
+            if (state.songGrid) {
+                ChipChoice("Cỡ ô lưới", GridSize.entries, state.gridSize, { it.label }, viewModel::setGridSize)
+            }
+        }
+
+        SettingsGroup("Trình phát", Icons.Rounded.PlayCircle, opened, open) {
+            val look = state.player
+            LookChoice("Khung đang phát", PlayerFace.entries, look.face, { it.label }) { viewModel.setPlayerLook(look.copy(face = it)) }
+            if (look.face == PlayerFace.PLAIN) {
+                LookChoice("Ảnh bìa", CoverShape.entries, look.cover, { it.label }) { viewModel.setPlayerLook(look.copy(cover = it)) }
+                LookChoice("Hình nền", PlayerBackground.entries, look.background, { it.label }) { viewModel.setPlayerLook(look.copy(background = it)) }
+            }
+            LookChoice("Thanh phát nhỏ", MiniPlayerStyle.entries, look.mini, { it.label }) { viewModel.setPlayerLook(look.copy(mini = it)) }
+        }
+
+        SettingsGroup("Thư mục nhạc", Icons.Rounded.Folder, opened, open) {
+            val folders by viewModel.folders.collectAsStateWithLifecycle()
+            val hidden by viewModel.hiddenTracks.collectAsStateWithLifecycle()
+            MusicFolderSettings(
+                folders = folders,
+                hidden = hidden,
+                onChange = viewModel::setFolders,
+                onUnhide = viewModel::unhide,
+            )
+        }
+
+        SettingsGroup("Âm thanh", Icons.Rounded.GraphicEq, opened, open) {
+            AudioSettingsRows(onOpenEqualizer)
+
+            Section("Khi app khác phát tiếng")
+            Column(Modifier.selectableGroup()) {
+                Choice(
+                    "Vẫn phát",
+                    state.otherAppAudioMode == OtherAppAudioMode.PLAY_ALONGSIDE,
+                    "Mặc định",
+                ) { viewModel.setOtherAppAudioMode(OtherAppAudioMode.PLAY_ALONGSIDE) }
+                Choice(
+                    "Nhỏ tiếng lại",
+                    state.otherAppAudioMode == OtherAppAudioMode.LOWER_VOLUME,
+                ) { viewModel.setOtherAppAudioMode(OtherAppAudioMode.LOWER_VOLUME) }
+                Choice(
+                    "Tạm dừng",
+                    state.otherAppAudioMode == OtherAppAudioMode.PAUSE,
+                ) { viewModel.setOtherAppAudioMode(OtherAppAudioMode.PAUSE) }
+            }
+
+            Section("Cuộc gọi")
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Nền đen hẳn")
-                    Hint("Cho giao diện tối, đỡ tốn pin trên màn hình AMOLED")
+                    Text("Dừng khi gọi Zalo, Messenger")
+                    Hint("Tắt nếu voice chat trong game làm nhạc dừng")
                 }
-                Switch(checked = state.pureBlack, onCheckedChange = viewModel::setPureBlack)
+                Switch(checked = state.pauseForAppCalls, onCheckedChange = viewModel::setPauseForAppCalls)
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("Phiên âm + tựa Việt", modifier = Modifier.weight(1f))
-            Switch(checked = state.translateTitles, onCheckedChange = viewModel::setTranslateTitles)
+        SettingsGroup("AI", Icons.Rounded.AutoAwesome, opened, open) {
+            LinkRow("Sắp xếp bằng AI", onOpenOrganize)
+            LinkRow("Khóa và model", onOpenAi)
+            LinkRow("Nguồn thông tin", onOpenSources)
         }
-
-        ChipChoice("Kiểu danh sách", listOf(false, true), state.songGrid, { if (it) "Lưới" else "Danh sách" }, viewModel::setSongGrid)
-        if (state.songGrid) {
-            ChipChoice("Cỡ ô lưới", GridSize.entries, state.gridSize, { it.label }, viewModel::setGridSize)
-        }
-
-        Section("Kiểu giao diện")
-        StylePicker(selected = state.style, onSelect = viewModel::setStyle)
-        if (state.style != AppStyle.MINIMAL) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Hiệu ứng", modifier = Modifier.weight(1f))
-                Switch(checked = state.effectsEnabled, onCheckedChange = viewModel::setEffectsEnabled)
-            }
-        }
-        if (specFor(state.style).hasCharacter) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onOpenFemmeAnimations)
-                    .padding(vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Hoạt cảnh Femme", modifier = Modifier.weight(1f))
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
-            }
-        }
-
-        Section("Trình phát")
-        val look = state.player
-        LookChoice("Ảnh bìa", CoverShape.entries, look.cover, { it.label }) { viewModel.setPlayerLook(look.copy(cover = it)) }
-        LookChoice("Hình nền", PlayerBackground.entries, look.background, { it.label }) { viewModel.setPlayerLook(look.copy(background = it)) }
-        LookChoice("Thanh phát nhỏ", MiniPlayerStyle.entries, look.mini, { it.label }) { viewModel.setPlayerLook(look.copy(mini = it)) }
-
-        val folders by viewModel.folders.collectAsStateWithLifecycle()
-        val hidden by viewModel.hiddenTracks.collectAsStateWithLifecycle()
-        MusicFolderSettings(
-            folders = folders,
-            hidden = hidden,
-            onChange = viewModel::setFolders,
-            onUnhide = viewModel::unhide,
-        )
-
-        Section("Âm thanh")
-        AudioSettingsRows(onOpenEqualizer)
-
-        Section("Khi app khác phát tiếng")
-        Column(Modifier.selectableGroup()) {
-            Choice(
-                "Vẫn phát",
-                state.otherAppAudioMode == OtherAppAudioMode.PLAY_ALONGSIDE,
-                "Mặc định",
-            ) { viewModel.setOtherAppAudioMode(OtherAppAudioMode.PLAY_ALONGSIDE) }
-            Choice(
-                "Nhỏ tiếng lại",
-                state.otherAppAudioMode == OtherAppAudioMode.LOWER_VOLUME,
-            ) { viewModel.setOtherAppAudioMode(OtherAppAudioMode.LOWER_VOLUME) }
-            Choice(
-                "Tạm dừng",
-                state.otherAppAudioMode == OtherAppAudioMode.PAUSE,
-            ) { viewModel.setOtherAppAudioMode(OtherAppAudioMode.PAUSE) }
-        }
-
-        Section("Cuộc gọi")
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Dừng khi gọi Zalo, Messenger")
-                Hint("Tắt nếu voice chat trong game làm nhạc dừng")
-            }
-            Switch(checked = state.pauseForAppCalls, onCheckedChange = viewModel::setPauseForAppCalls)
-        }
-
-        Section("Chạy nền")
-        BatteryRow()
-
-        UpdateSettings()
-
-        AdvancedSettings(onOpenAi, onOpenSources)
+        SettingsGroup("Chạy nền", Icons.Rounded.BatteryChargingFull, opened, open) { BatteryRow() }
+        SettingsGroup("Cập nhật", Icons.Rounded.SystemUpdate, opened, open) { UpdateSettings() }
+        Spacer(Modifier.height(16.dp))
     }
 }
 

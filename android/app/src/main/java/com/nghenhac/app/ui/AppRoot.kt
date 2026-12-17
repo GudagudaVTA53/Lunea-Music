@@ -11,8 +11,22 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.dp
+import com.nghenhac.app.ui.home.HomeScreen
+import com.nghenhac.app.ui.youtube.EmbedPlayer
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.key
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.nghenhac.app.ui.library.LibraryTab
+import com.nghenhac.app.ui.library.PlaylistSheet
+import com.nghenhac.app.ui.player.PlayerActions
+import com.nghenhac.app.ui.player.StageScreen
 import androidx.compose.material.icons.rounded.SmartDisplay
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Icon
@@ -41,6 +55,7 @@ import com.nghenhac.app.ui.library.LibraryViewModel
 import com.nghenhac.app.ui.library.SourceSheet
 import com.nghenhac.app.ui.library.TrackMenuSheet
 import com.nghenhac.app.ui.ai.AskAiScreen
+import com.nghenhac.app.ui.ai.OrganizeScreen
 import com.nghenhac.app.ui.audio.EqualizerScreen
 import com.nghenhac.app.ui.player.MiniPlayer
 import com.nghenhac.app.ui.player.NowPlayingScreen
@@ -73,11 +88,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private enum class Destination(val label: String, val icon: ImageVector) {
+    HOME("Trang chủ", Icons.Rounded.Home),
+    YOUTUBE("YTB", Icons.Rounded.SmartDisplay),
+    SONGS("Bài hát", Icons.Rounded.MusicNote),
     LIBRARY("Thư viện", Icons.Rounded.LibraryMusic),
     VIDEO("Video", Icons.Rounded.VideoLibrary),
-    YOUTUBE("YTB", Icons.Rounded.SmartDisplay),
-    FILTER("Lọc", Icons.Rounded.FilterList),
-    SETTINGS("Cài đặt", Icons.Rounded.Settings),
 }
 
 /** Khung chính: nội dung từng tab, thanh phát nhỏ, thanh điều hướng dưới, trình phát lớn. */
@@ -101,7 +116,15 @@ fun AppRoot(
     val playerEvent by playerViewModel.events.collectAsStateWithLifecycle()
     val libraryEvent by libraryViewModel.libraryUpdated.collectAsStateWithLifecycle()
 
-    var destination by rememberSaveable { mutableStateOf(Destination.LIBRARY) }
+    var destination by rememberSaveable { mutableStateOf(Destination.HOME) }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    var shelf by rememberSaveable { mutableStateOf(LibraryTab.ALBUMS) }
+    var openAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var playlistTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var organizeOpen by rememberSaveable { mutableStateOf(false) }
+    var stageOpen by rememberSaveable { mutableStateOf(false) }
+    val userLists = LocalContext.current.appContainer.userLists
+    val lists by userLists.lists.collectAsStateWithLifecycle()
     var nowPlayingOpen by rememberSaveable { mutableStateOf(false) }
     // Bài đang giữ lâu ở Thư viện, bài đang sửa bộ nhạc, bài đang hỏi AI.
     var menuTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -141,7 +164,8 @@ fun AppRoot(
         }
     }
 
-    BackHandler(enabled = nowPlayingOpen) { nowPlayingOpen = false }
+    BackHandler(enabled = !settingsOpen && destination != Destination.HOME && destination != Destination.YOUTUBE) { destination = Destination.HOME }
+    BackHandler(enabled = settingsOpen) { settingsOpen = false }
 
     // Cho nhân vật hoạt hình biết đang phát hay dừng và sự kiện mới nhất (qua bài, lỗi, quét xong...).
     val phase = when {
@@ -158,8 +182,9 @@ fun AppRoot(
     )
 
     // Bị màn hình khác che thì Femme nghỉ.
-    val coveredByTool = equalizerOpen || femmeOpen || aiOpen || sourcesOpen || askTrackId != null
+    val coveredByTool = equalizerOpen || femmeOpen || aiOpen || organizeOpen || sourcesOpen || askTrackId != null
     val playerShown = nowPlayingOpen && player.hasMedia
+    val stageShown = stageOpen && player.hasMedia
 
     val appearance = LocalContext.current.appContainer.appearanceSettings
     val setGrid = remember { { grid: Boolean -> appearance.songGrid = grid } }
@@ -171,6 +196,10 @@ fun AppRoot(
 
     val playerLook by remember { appearance.stateFlow().map { it.player }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(appearance.player)
+    val mascot by remember { appearance.stateFlow().map { it.mascot }.distinctUntilChanged() }
+        .collectAsStateWithLifecycle(appearance.mascot)
+    val favoriteNow = playingTrack != null && playingTrack.id in lists.favorites
+    val toggleFavorite = playingTrack?.let { track -> { userLists.toggleFavorite(track.id) } }
 
     CompositionLocalProvider(
         LocalListLook provides look,
@@ -179,7 +208,10 @@ fun AppRoot(
         LocalCharacterVisible provides !coveredByTool,
     ) {
         Box(Modifier.fillMaxSize()) {
-            StyledBackground()
+            StyledBackground(
+                running = !playerShown && !stageShown && !coveredByTool,
+                moon = destination != Destination.HOME || settingsOpen,
+            )
             Scaffold(
                 // Mỗi màn hình tự chừa chỗ cho thanh trạng thái, Scaffold chỉ lo phần dưới.
                 contentWindowInsets = WindowInsets(0),
@@ -200,8 +232,11 @@ fun AppRoot(
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f)) {
                             Destination.entries.forEach { item ->
                                 NavigationBarItem(
-                                    selected = destination == item,
-                                    onClick = { destination = item },
+                                    selected = destination == item && !settingsOpen,
+                                    onClick = {
+                                        destination = item
+                                        settingsOpen = false
+                                    },
                                     icon = { Icon(item.icon, contentDescription = null) },
                                     label = { Text(item.label, style = MaterialTheme.typography.labelMedium) },
                                 )
@@ -210,10 +245,51 @@ fun AppRoot(
                     }
                 },
             ) { padding ->
-                when (destination) {
-                    Destination.LIBRARY -> CompositionLocalProvider(
-                        LocalCharacterVisible provides (!coveredByTool && !playerShown),
+                if (settingsOpen) {
+                    SettingsScreen(
+                        contentPadding = padding,
+                        onOpenEqualizer = { equalizerOpen = true },
+                        onOpenFemmeAnimations = { femmeOpen = true },
+                        onOpenAi = { aiOpen = true },
+                        onOpenSources = { sourcesOpen = true },
+                        onOpenOrganize = { organizeOpen = true },
+                        onBack = { settingsOpen = false },
+                    )
+                } else when (destination) {
+                    Destination.HOME -> {
+                        val recent by playerViewModel.history.collectAsStateWithLifecycle()
+                        HomeScreen(
+                            tracks = tracks.orEmpty(),
+                            sorted = sorted,
+                            stats = sort.stats,
+                            albums = albums,
+                            recent = recent,
+                            player = player,
+                            mascot = mascot,
+                            contentPadding = padding,
+                            onSettings = { settingsOpen = true },
+                            onPlay = playerViewModel::playTracks,
+                            onShuffle = playerViewModel::shuffleAll,
+                            onContinue = playerViewModel::togglePlayPause,
+                            onRecent = playerViewModel::playAgain,
+                            onAlbum = {
+                                openAlbumId = it.id
+                                destination = Destination.LIBRARY
+                            },
+                            onAllSongs = { destination = Destination.SONGS },
+                            onAllAlbums = {
+                                openAlbumId = null
+                                shelf = LibraryTab.ALBUMS
+                                destination = Destination.LIBRARY
+                            },
+                            onTrackMenu = { menuTrackId = it.id },
+                        )
+                    }
+
+                    Destination.SONGS, Destination.LIBRARY -> CompositionLocalProvider(
+                        LocalCharacterVisible provides (!coveredByTool && !playerShown && !stageShown),
                     ) {
+                        val songsOnly = destination == Destination.SONGS
                         LibraryScreen(
                             tracks = tracks,
                             songs = songs,
@@ -228,6 +304,24 @@ fun AppRoot(
                             onPlay = playerViewModel::playTracks,
                             onShuffle = playerViewModel::shuffleAll,
                             onTrackMenu = { menuTrackId = it.id },
+                            songsOnly = songsOnly,
+                            tab = shelf,
+                            onTab = { shelf = it },
+                            openAlbumId = openAlbumId.takeIf { !songsOnly },
+                            onOpenAlbum = { openAlbumId = it },
+                            lists = lists,
+                            userLists = userLists,
+                            onOrganize = { organizeOpen = true },
+                            filter = {
+                                FilterScreen(
+                                    currentMediaId = player.currentMediaId,
+                                    contentPadding = PaddingValues(0.dp),
+                                    onPlay = playerViewModel::playTracks,
+                                    onAskAi = { askTrackId = it },
+                                    onEditSource = { sourceTrackId = it },
+                                    onHide = libraryViewModel::hide,
+                                )
+                            },
                         )
                     }
 
@@ -242,23 +336,6 @@ fun AppRoot(
                         onPlayRadio = playerViewModel::playYouTubeRadio,
                         onQueue = playerViewModel::queueYouTube,
                     )
-
-                    Destination.FILTER -> FilterScreen(
-                        currentMediaId = player.currentMediaId,
-                        contentPadding = padding,
-                        onPlay = playerViewModel::playTracks,
-                        onAskAi = { askTrackId = it },
-                        onEditSource = { sourceTrackId = it },
-                        onHide = libraryViewModel::hide,
-                    )
-
-                    Destination.SETTINGS -> SettingsScreen(
-                        contentPadding = padding,
-                        onOpenEqualizer = { equalizerOpen = true },
-                        onOpenFemmeAnimations = { femmeOpen = true },
-                        onOpenAi = { aiOpen = true },
-                        onOpenSources = { sourcesOpen = true },
-                    )
                 }
             }
 
@@ -267,7 +344,8 @@ fun AppRoot(
                 enter = slideInVertically { it },
                 exit = slideOutVertically { it },
             ) {
-                NowPlayingScreen(
+                BackHandler(enabled = nowPlayingOpen) { nowPlayingOpen = false }
+                CompositionLocalProvider(LocalCharacterVisible provides (!coveredByTool && !stageShown)) { NowPlayingScreen(
                     state = live.value,
                     onClose = { nowPlayingOpen = false },
                     onPlayPause = playerViewModel::togglePlayPause,
@@ -281,6 +359,36 @@ fun AppRoot(
                     onEqualizer = { equalizerOpen = true },
                     queue = { QueuePage(live.value, playerViewModel) },
                     onAskAi = playingTrack?.let { track -> { askTrackId = track.id } },
+                    favorite = favoriteNow,
+                    onFavorite = toggleFavorite,
+                    onStage = { stageOpen = true },
+                ) }
+            }
+
+            val blockedSongs = LocalContext.current.appContainer.blockedSongs
+            val blocked by blockedSongs.current.collectAsStateWithLifecycle()
+            LifecycleStartEffect(blockedSongs) {
+                blockedSongs.screenReady = true
+                onStopOrDispose { blockedSongs.screenReady = false }
+            }
+            LaunchedEffect(blocked, player.currentMediaId, player.isPlaying) {
+                if (blocked != null && (player.isPlaying || player.currentMediaId != blocked?.mediaId)) blockedSongs.clear()
+            }
+
+            if (stageShown) {
+                StageScreen(
+                    state = live.value,
+                    actions = PlayerActions(
+                        playPause = playerViewModel::togglePlayPause,
+                        next = playerViewModel::skipToNext,
+                        previous = playerViewModel::skipToPrevious,
+                        seek = playerViewModel::seekTo,
+                        shuffle = playerViewModel::toggleShuffle,
+                        repeat = playerViewModel::cycleRepeatMode,
+                        favorite = toggleFavorite,
+                    ),
+                    favorite = favoriteNow,
+                    onClose = { stageOpen = false },
                 )
             }
 
@@ -301,6 +409,41 @@ fun AppRoot(
                         menuTrackId = null
                         libraryViewModel.hide(menuTrack.id)
                     },
+                    favorite = menuTrack.id in lists.favorites,
+                    onFavorite = {
+                        menuTrackId = null
+                        userLists.toggleFavorite(menuTrack.id)
+                    },
+                    onPlaylist = {
+                        menuTrackId = null
+                        playlistTrackId = menuTrack.id
+                    },
+                )
+            }
+
+            blocked?.let { song ->
+                key(song) {
+                    EmbedPlayer(
+                        song = song,
+                        onNext = {
+                            blockedSongs.clear()
+                            playerViewModel.skipToNext()
+                        },
+                        onClose = blockedSongs::clear,
+                        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).widthIn(max = 480.dp),
+                    )
+                }
+            }
+
+            val playlistTrack = playlistTrackId?.let { id -> tracks?.firstOrNull { it.id == id } }
+            if (playlistTrack != null) {
+                PlaylistSheet(
+                    track = playlistTrack,
+                    playlists = lists.playlists,
+                    tracks = tracks.orEmpty(),
+                    onDismiss = { playlistTrackId = null },
+                    onToggle = { userLists.toggle(it.id, playlistTrack.id) },
+                    onCreate = { userLists.create(it, playlistTrack.id) },
                 )
             }
 
@@ -321,6 +464,8 @@ fun AppRoot(
                     FemmeAnimationsScreen(onClose = { femmeOpen = false })
                 }
             }
+
+            if (organizeOpen) OrganizeScreen(sorted, onClose = { organizeOpen = false }, onOpenKeys = { aiOpen = true })
 
             if (aiOpen) AiScreen(onClose = { aiOpen = false })
 

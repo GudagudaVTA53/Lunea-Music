@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import com.nghenhac.app.data.library.GroupSort
 import com.nghenhac.app.data.library.SongSort
 import com.nghenhac.app.data.library.Track
+import com.nghenhac.app.data.library.Lists
+import com.nghenhac.app.data.library.UserLists
+import com.nghenhac.app.ui.common.rememberSorted
 import com.nghenhac.app.data.settings.SortScreen
 import com.nghenhac.app.data.settings.choice
 import com.nghenhac.app.ui.common.SongSortButton
@@ -62,10 +65,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 
-private enum class LibraryTab(val label: String) {
-    SONGS("Bài hát"),
+enum class LibraryTab(val label: String) {
     ALBUMS("Album"),
     ARTISTS("Nghệ sĩ"),
+    PLAYLISTS("Playlist"),
+    FAVORITES("Yêu thích"),
+    FILTER("Lọc"),
     SOURCES("Bộ sưu tập"),
 }
 
@@ -88,8 +93,22 @@ fun LibraryScreen(
     onShuffle: (List<Track>) -> Unit,
     /** Giữ lâu một bài. */
     onTrackMenu: (Track) -> Unit,
+    songsOnly: Boolean,
+    tab: LibraryTab,
+    onTab: (LibraryTab) -> Unit,
+    openAlbumId: Long?,
+    onOpenAlbum: (Long?) -> Unit,
+    lists: Lists,
+    userLists: UserLists,
+    onOrganize: () -> Unit,
+    filter: @Composable () -> Unit,
 ) {
-    var tab by rememberSaveable { mutableStateOf(LibraryTab.SONGS) }
+    val byId = remember(tracks) { tracks.orEmpty().associateBy { it.id } }
+    val favorites = remember(byId, lists.favorites) { lists.favorites.asReversed().mapNotNull(byId::get) }
+    val playlists = remember(byId, lists.playlists) { lists.playlists.map { OpenList(it, it.trackIds.mapNotNull(byId::get)) } }
+    var openListId by rememberSaveable { mutableStateOf<String?>(null) }
+    val openedList = openListId?.let { id -> playlists.firstOrNull { it.playlist.id == id } }
+    BackHandler(enabled = openedList != null) { openListId = null }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
     val closeSearch = {
@@ -97,7 +116,6 @@ fun LibraryScreen(
         searchOpen = false
     }
     // Album hoặc nghệ sĩ đang mở (lưu bằng khóa để giữ được khi xoay màn hình).
-    var openAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
     var openArtist by rememberSaveable { mutableStateOf<String?>(null) }
 
     val openedAlbum = openAlbumId?.let { id -> albums.firstOrNull { it.id == id } }
@@ -108,12 +126,11 @@ fun LibraryScreen(
     val openPath = sourcePath.filterIndexed { i, id -> i == 0 || sources.find(id) != null }
     val openedParent = openPath.firstOrNull()?.let { name -> SourceParent.entries.firstOrNull { it.name == name } }
     val openedSeries = openPath.drop(1).lastOrNull()?.let(sources::find)
-    var byProducer by rememberSaveable { mutableStateOf(false) }
     val closeSource = { sourcePath = openPath.dropLast(1) }
     BackHandler(enabled = openedParent != null) { closeSource() }
 
     BackHandler(enabled = openedAlbum != null || openedArtist != null) {
-        openAlbumId = null
+        onOpenAlbum(null)
         openArtist = null
     }
     BackHandler(enabled = searchOpen && openedAlbum == null && openedArtist == null && openedParent == null) { closeSearch() }
@@ -126,7 +143,7 @@ fun LibraryScreen(
             roundArtwork = false,
             currentMediaId = currentMediaId,
             contentPadding = contentPadding,
-            onBack = { openAlbumId = null },
+            onBack = { onOpenAlbum(null) },
             onPlay = onPlay,
             onShuffle = onShuffle,
             onTrackMenu = onTrackMenu,
@@ -147,6 +164,33 @@ fun LibraryScreen(
             onTrackMenu = onTrackMenu,
             sortScreen = SortScreen.ARTIST_PAGE,
             sort = sort,
+        )
+
+        openedList != null -> CollectionDetail(
+            title = openedList.playlist.name,
+            subtitle = "Playlist",
+            tracks = openedList.tracks,
+            roundArtwork = false,
+            currentMediaId = currentMediaId,
+            contentPadding = contentPadding,
+            onBack = { openListId = null },
+            onPlay = onPlay,
+            onShuffle = onShuffle,
+            onTrackMenu = onTrackMenu,
+            showTrackArtwork = true,
+            sortScreen = SortScreen.PLAYLIST_PAGE,
+            sort = sort,
+            defaultSort = SongSort.DEFAULT,
+            action = {
+                PlaylistActions(
+                    openedList.playlist,
+                    onRename = { userLists.rename(openedList.playlist.id, it) },
+                    onDelete = {
+                        userLists.delete(openedList.playlist.id)
+                        openListId = null
+                    },
+                )
+            },
         )
 
         openedSeries != null -> CollectionDetail(
@@ -173,8 +217,6 @@ fun LibraryScreen(
         openedParent != null -> SourceSeriesList(
             parent = openedParent,
             library = sources,
-            byProducer = byProducer,
-            onByProducer = { byProducer = it },
             contentPadding = contentPadding,
             onBack = closeSource,
             onOpen = { sourcePath = openPath + it.id },
@@ -191,13 +233,15 @@ fun LibraryScreen(
                 onOpenSearch = { searchOpen = true },
                 onCloseSearch = closeSearch,
                 nowPlaying = nowPlaying,
+                title = if (songsOnly) "Bài hát" else "Thư viện",
+                banner = songsOnly,
             )
             if (query.isNotBlank()) {
                 Box(Modifier.weight(1f)) {
                     SearchResults(query, tracks.orEmpty(), currentMediaId, onPlay, onTrackMenu)
                 }
             } else {
-                Row(
+                if (!songsOnly) Row(
                     modifier = Modifier
                         .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp),
@@ -206,7 +250,7 @@ fun LibraryScreen(
                     LibraryTab.entries.forEach { item ->
                         FilterChip(
                             selected = tab == item,
-                            onClick = { tab = item },
+                            onClick = { onTab(item) },
                             label = { Text(item.label, style = MaterialTheme.typography.labelLarge) },
                             shape = CircleShape,
                             colors = FilterChipDefaults.filterChipColors(
@@ -226,7 +270,11 @@ fun LibraryScreen(
                     when {
                         tracks == null || songs == null -> Centered { CircularProgressIndicator() }
                         tracks.isEmpty() -> Centered { EmptyLibrary(isScanning, onRescan) }
-                        tab == LibraryTab.SONGS -> SongList(songs, sort, currentMediaId, onPlay, onShuffle, onTrackMenu)
+                        songsOnly -> SongList(songs, sort, currentMediaId, onPlay, onShuffle, onTrackMenu)
+                        tab == LibraryTab.FILTER -> filter()
+                        tab == LibraryTab.PLAYLISTS -> PlaylistGrid(playlists, { userLists.create(it) }, onOrganize) { openListId = it.playlist.id }
+                        tab == LibraryTab.FAVORITES ->
+                            if (favorites.isEmpty()) Centered { Text("Chưa có bài nào") } else Favorites(favorites, sort, currentMediaId, onPlay, onShuffle, onTrackMenu)
                         tab == LibraryTab.ALBUMS -> SongGrid { cells ->
                             wide { GroupHeader("${albums.size} album", SortScreen.ALBUMS, sort) }
                             groups(
@@ -237,7 +285,7 @@ fun LibraryScreen(
                                 count = { "${it.tracks.size} bài" },
                                 detail = { "${it.artist} · ${it.tracks.size} bài" },
                                 cover = { it.tracks.first().contentUri },
-                                onOpen = { openAlbumId = it.id },
+                                onOpen = { onOpenAlbum(it.id) },
                             )
                         }
                         tab == LibraryTab.SOURCES -> SourceParents(sources) { sourcePath = listOf(it.name) }
@@ -274,6 +322,8 @@ private fun Header(
     onOpenSearch: () -> Unit,
     onCloseSearch: () -> Unit,
     nowPlaying: Track?,
+    title: String,
+    banner: Boolean,
 ) {
     val style = LocalStyle.current
     Row(
@@ -293,7 +343,7 @@ private fun Header(
             )
         } else {
             Text(
-                text = "Thư viện",
+                text = title,
                 style = MaterialTheme.typography.headlineSmall,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
@@ -304,8 +354,9 @@ private fun Header(
         }
     }
 
-    val banner = style.spec.banner
-    if (banner != null && query.isBlank()) {
+    if (!banner) return
+    val image = style.spec.banner
+    if (image != null && query.isBlank()) {
         Box(
             modifier = Modifier
                 .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -324,7 +375,7 @@ private fun Header(
                 )
             } else {
                 Image(
-                    painter = painterResource(banner),
+                    painter = painterResource(image),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.CenterStart,
@@ -433,6 +484,29 @@ private fun SongList(
             }
         }
         songs(tracks, cells, currentMediaId, { onPlay(tracks, it) }, onTrackMenu)
+    }
+}
+
+@Composable
+private fun Favorites(
+    tracks: List<Track>,
+    sort: SortState,
+    currentMediaId: String?,
+    onPlay: (List<Track>, Int) -> Unit,
+    onShuffle: (List<Track>) -> Unit,
+    onTrackMenu: (Track) -> Unit,
+) {
+    val songs = rememberSorted(tracks, sort.choices.choice(SortScreen.FAVORITES, SongSort.DEFAULT), sort.stats)
+    SongGrid { cells ->
+        wide {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("${songs.size} bài", Modifier.weight(1f), MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+                SongSortButton(SortScreen.FAVORITES, sort, SongSort.DEFAULT)
+                ListLookButton()
+                Button(onClick = { onShuffle(songs) }) { Icon(Icons.Rounded.Shuffle, contentDescription = "Phát ngẫu nhiên", modifier = Modifier.size(18.dp)) }
+            }
+        }
+        songs(songs, cells, currentMediaId, { onPlay(songs, it) }, onTrackMenu)
     }
 }
 

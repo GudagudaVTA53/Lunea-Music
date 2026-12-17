@@ -132,13 +132,6 @@ fun FilterScreen(
 
     SongGrid(contentPadding = contentPadding) { cells ->
         wide {
-            Text(
-                text = "Lọc",
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.statusBarsPadding().padding(start = 16.dp, top = 12.dp, bottom = 8.dp),
-            )
-        }
-        wide {
             AutoSortCard(
                 progress = progress,
                 unanalyzed = unanalyzed,

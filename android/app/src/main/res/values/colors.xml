@@ -6,6 +6,8 @@
     <color name="window_background_light">#FFFFFFFF</color>
     <color name="window_background_femme">#FF140A17</color>
     <color name="window_background_femme_light">#FFFFF0F6</color>
+    <color name="window_background_sakura">#FFF4E7F8</color>
+    <color name="window_background_yoru">#FF241F36</color>
 
     <!-- Widget, giao diện sáng -->
     <color name="widget_background">#FFF3F3F3</color>

@@ -16,7 +16,7 @@ data class FolderChoice(
 )
 
 /** Các màn hình nhớ cách sắp xếp riêng. */
-enum class SortScreen { SONGS, ALBUMS, ARTISTS, ALBUM_PAGE, ARTIST_PAGE, SOURCE_PAGE, FILTER, VIDEO_ALBUMS, VIDEO_PAGE }
+enum class SortScreen { SONGS, ALBUMS, ARTISTS, ALBUM_PAGE, ARTIST_PAGE, SOURCE_PAGE, PLAYLIST_PAGE, FAVORITES, FILTER, VIDEO_ALBUMS, VIDEO_PAGE }
 
 /** Cài đặt thư viện: thư mục nhạc và cách sắp xếp. */
 class LibrarySettings(context: Context) {

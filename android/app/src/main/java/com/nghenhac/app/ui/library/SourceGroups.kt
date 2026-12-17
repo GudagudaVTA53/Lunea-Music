@@ -46,7 +46,7 @@ class SourceSeries(
 enum class SourceParent(val label: String, val type: SourceType?) {
     ANIME("Nhạc Anime", SourceType.ANIME),
     VISUAL_NOVEL("Nhạc Visual Novel", SourceType.VISUAL_NOVEL),
-    VOCALOID("Nhạc Vocaloid", null),
+    VOCALOID("Vocaloid", null),
     COMBINED("Bộ có cả anime và VN", null),
     GAME("Nhạc Game", SourceType.GAME),
 }

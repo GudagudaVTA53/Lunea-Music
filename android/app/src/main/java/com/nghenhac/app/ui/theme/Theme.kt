@@ -11,7 +11,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.nghenhac.app.R
@@ -150,6 +153,29 @@ private val BaseTypography = Typography()
 private fun TextStyle.app(weight: FontWeight? = null) =
     copy(fontFamily = BeVietnamPro, fontWeight = weight ?: fontWeight)
 
+@OptIn(ExperimentalTextApi::class)
+private fun nunito(weight: FontWeight, drawn: Int = weight.weight) =
+    Font(R.font.nunito, weight, variationSettings = FontVariation.Settings(FontVariation.weight(drawn)))
+
+internal val Nunito = FontFamily(
+    nunito(FontWeight.Normal, 500),
+    nunito(FontWeight.Medium, 600),
+    nunito(FontWeight.SemiBold, 700),
+    nunito(FontWeight.Bold, 800),
+)
+
+internal val RoundedKana = FontFamily(Font(R.font.m_plus_rounded, FontWeight.Bold))
+
+private fun TextStyle.round() = copy(fontFamily = Nunito)
+
+private fun Typography.round() = Typography(
+    displayLarge.round(), displayMedium.round(), displaySmall.round(),
+    headlineLarge.round(), headlineMedium.round(), headlineSmall.round(),
+    titleLarge.round(), titleMedium.round(), titleSmall.round(),
+    bodyLarge.round(), bodyMedium.round(), bodySmall.round(),
+    labelLarge.round(), labelMedium.round(), labelSmall.round(),
+)
+
 /** Tiêu đề đậm, chữ thường vừa phải cho dễ đọc. */
 private val AppTypography = Typography(
     displayLarge = BaseTypography.displayLarge.app(),
@@ -168,6 +194,8 @@ private val AppTypography = Typography(
     labelMedium = BaseTypography.labelMedium.app(FontWeight.Medium),
     labelSmall = BaseTypography.labelSmall.app(FontWeight.Medium),
 )
+
+private val LuneaTypography = AppTypography.round()
 
 @Composable
 fun ThemeMode.isDark(): Boolean = when (this) {
@@ -195,6 +223,7 @@ val LocalStyle = staticCompositionLocalOf {
 
 /** Màu riêng của kiểu giao diện. */
 private fun styleColors(spec: StyleSpec, darkTheme: Boolean): ColorScheme {
+    if (spec.isLunea) return if (darkTheme) YoruScheme else SakuraScheme
     val base = when {
         spec.style == AppStyle.MINIMAL -> if (darkTheme) MinimalDarkColors else MinimalLightColors
         darkTheme -> DarkColors
@@ -229,10 +258,14 @@ fun LuneaTheme(
     val spec = style.spec
     val colors = (palette ?: styleColors(spec, darkTheme)).let { if (darkTheme && pureBlack) it.pureBlack() else it }
     val radius = spec.cornerRadiusDp.dp
-    CompositionLocalProvider(LocalStyle provides style) {
+    val typography = if (spec.isLunea) LuneaTypography else AppTypography
+    val paint = remember(colors, darkTheme, spec.style, palette == null, pureBlack) {
+        paintFor(colors, darkTheme, own = spec.isLunea && palette == null, black = darkTheme && pureBlack)
+    }
+    CompositionLocalProvider(LocalStyle provides style, LocalPaint provides paint) {
         MaterialTheme(
             colorScheme = colors,
-            typography = AppTypography,
+            typography = typography,
             shapes = Shapes(
                 small = RoundedCornerShape(radius / 2),
                 medium = RoundedCornerShape(radius),
@@ -243,7 +276,7 @@ fun LuneaTheme(
             // Đặt ở đây để mọi chữ mặc định có màu rõ, không bị đen mờ trên nền tối.
             CompositionLocalProvider(
                 LocalContentColor provides colors.onBackground,
-                LocalTextStyle provides AppTypography.bodyLarge,
+                LocalTextStyle provides typography.bodyLarge,
                 content = content,
             )
         }

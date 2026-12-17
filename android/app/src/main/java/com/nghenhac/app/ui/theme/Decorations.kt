@@ -20,14 +20,19 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.withFrameMillis
 import kotlin.math.sin
+import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 /**
  * Nền của app: màu nền, thêm dải màu nhân vật và ký tự bay lơ lửng nếu là kiểu vui nhộn.
  */
 @Composable
-fun StyledBackground(modifier: Modifier = Modifier) {
+fun StyledBackground(modifier: Modifier = Modifier, running: Boolean = true, moon: Boolean = true) {
     val env = LocalStyle.current
+    if (env.spec.isLunea) {
+        LuneaBackdrop(running, ambient = env.effectsEnabled, moon)
+        return
+    }
     val colors = MaterialTheme.colorScheme
     Box(modifier.fillMaxSize().background(colors.background)) {
         if (env.spec.isPlayful) {
@@ -42,6 +47,7 @@ fun StyledBackground(modifier: Modifier = Modifier) {
             )
             if (env.effectsEnabled && env.spec.particles.isNotEmpty()) {
                 FloatingParticles(
+                    running = running && rememberMotion(),
                     glyphs = env.spec.particles,
                     colors = listOf(colors.primary, colors.tertiary),
                 )
@@ -62,7 +68,7 @@ private class Particle(
 
 /** Các ký tự (♪, ♥, ❄...) trôi chậm từ dưới lên. Chỉ vẽ lại, không dựng lại giao diện mỗi khung hình. */
 @Composable
-private fun FloatingParticles(glyphs: List<String>, colors: List<Color>) {
+private fun FloatingParticles(running: Boolean, glyphs: List<String>, colors: List<Color>) {
     val measurer = rememberTextMeasurer()
     val particles = remember(glyphs, colors) {
         val random = Random(42)
@@ -82,9 +88,11 @@ private fun FloatingParticles(glyphs: List<String>, colors: List<Color>) {
         }
     }
     val seconds = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) {
-        val start = withFrameMillis { it }
+    LaunchedEffect(running) {
+        if (!running) return@LaunchedEffect
+        val start = withFrameMillis { it } - (seconds.floatValue * 1000).toLong()
         while (true) {
+            delay(50)
             withFrameMillis { seconds.floatValue = (it - start) / 1000f }
         }
     }

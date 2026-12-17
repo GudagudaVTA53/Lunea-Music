@@ -73,6 +73,7 @@ Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy 
 - Chia nhạc theo ngôn ngữ, tâm trạng, hoàn cảnh, thể loại.
 - App tự đo nhịp và độ mạnh của bài. Có thể nhờ AI phân loại thêm.
 - Bài tên nước ngoài được gợi ý phiên âm kèm tựa tiếng Việt. Chỉ đổi tên hiện trong app, file nhạc giữ nguyên.
+- Nhắn cho AI muốn xếp nhạc thế nào, AI chia thành playlist. File nhạc giữ nguyên chỗ.
 - Hỏi AI về từng bài. Dùng được Gemini, ChatGPT, Grok bằng khóa API của bạn.
 
 ### Video
@@ -80,7 +81,8 @@ Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy 
 - Xếp theo số tập, nhớ chỗ xem dở.
 
 ### Giao diện
-- Hai kiểu: Tối giản và Femme (có nhân vật nhảy theo nhạc). Mỗi kiểu có bản sáng và tối.
+- Ba kiểu: Lunéa (Sakura Dream và Yoru Night, có mascot và nền động), Tối giản và Femme (có nhân vật nhảy theo nhạc). Kiểu nào cũng có bản sáng và tối.
+- 5 khung trình phát: Kính mờ, Vòng tròn, Đêm, Polaroid, Kem. Có toàn màn hình xoay ngang kèm lời bài hát.
 - 19 màu có sẵn, màu theo hình nền điện thoại hoặc theo ảnh bìa đang phát, nền đen hẳn cho màn hình AMOLED.
 - Đổi được ảnh bìa (vuông, tròn, đĩa quay), hình nền trình phát và thanh phát nhỏ.
 - Xem bài theo danh sách hoặc lưới.
@@ -104,6 +106,6 @@ Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy 
 ## Ghi chú
 
 - Phần YouTube (tab YTB) dùng và dựa theo mã nguồn của [Metrolist](https://github.com/MetrolistGroup/Metrolist) và thư viện [InnerTubeX](https://github.com/MetrolistGroup/innertubex) của cùng nhóm, giấy phép GPL-3.0. Chi tiết: [docs/giay-phep/metrolist.md](docs/giay-phep/metrolist.md).
-- Nén MP3 bằng [jump3r](https://github.com/Sciss/jump3r). Font chữ [Be Vietnam Pro](https://github.com/google/fonts/tree/main/ofl/bevietnampro).
+- Nén MP3 bằng [jump3r](https://github.com/Sciss/jump3r). Font chữ [Be Vietnam Pro](https://github.com/google/fonts/tree/main/ofl/bevietnampro), [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) và [M PLUS Rounded 1c](https://github.com/google/fonts/tree/main/ofl/mplusrounded1c).
 - Nhân vật Femme thuộc bản quyền của nhà làm game Drunken Goddess Reflux. Xem [nguồn ảnh](docs/nguon-anh.md).
 - Lunéa không liên kết với YouTube hay Google.

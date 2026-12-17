@@ -44,7 +44,6 @@ internal fun MusicFolderSettings(
     onChange: (FolderChoice) -> Unit,
     onUnhide: (Track) -> Unit,
 ) {
-    Section("Thư mục nhạc")
     folders.include.sorted().forEach { key ->
         FolderRow(key) { onChange(folders.copy(include = folders.include - key)) }
     }

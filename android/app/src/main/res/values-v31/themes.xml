@@ -29,4 +29,14 @@
         <item name="android:windowBackground">@color/window_background_femme_light</item>
         <item name="android:windowSplashScreenBackground">@color/window_background_femme_light</item>
     </style>
+
+    <style name="Theme.Lunea.Sakura" parent="Theme.Lunea">
+        <item name="android:windowBackground">@color/window_background_sakura</item>
+        <item name="android:windowSplashScreenBackground">@color/window_background_sakura</item>
+    </style>
+
+    <style name="Theme.Lunea.Yoru" parent="Theme.Lunea">
+        <item name="android:windowBackground">@color/window_background_yoru</item>
+        <item name="android:windowSplashScreenBackground">@color/window_background_yoru</item>
+    </style>
 </resources>
