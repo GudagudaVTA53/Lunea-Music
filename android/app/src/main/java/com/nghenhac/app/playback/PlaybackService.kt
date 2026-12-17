@@ -9,6 +9,7 @@ import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -347,6 +348,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     private var failedInRow = 0
+    private var retries = 0
+    private var retriedId: String? = null
+    private var retriedAt = 0L
 
     private val playerListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
@@ -364,7 +368,20 @@ class PlaybackService : MediaSessionService() {
 
         /** Bài YouTube bị chặn hoặc đã gỡ thì qua bài sau. Hỏng liền mấy bài thì thôi. */
         override fun onPlayerError(error: PlaybackException) {
-            if (youTubeId(player.currentMediaItem?.mediaId) == null || !error.isStreamFailure()) return
+            val id = player.currentMediaItem?.mediaId
+            if (youTubeId(id) == null || !error.isStreamFailure()) return
+            if (id != retriedId || SystemClock.elapsedRealtime() - retriedAt > RETRY_GAP_MS) retries = 0
+            if (!error.isUnavailable() && retries++ < MAX_RETRIES) {
+                retriedId = id
+                retriedAt = SystemClock.elapsedRealtime()
+                player.prepare()
+                return
+            }
+            val videoId = youTubeId(id)
+            if (id != null && videoId != null && !error.isUnavailable()) {
+                val title = player.mediaMetadata.title?.toString().orEmpty()
+                if (appContainer.blockedSongs.offer(BlockedSong(id, videoId, title, player.currentPosition))) return
+            }
             if (!player.hasNextMediaItem() || ++failedInRow > MAX_FAILED_IN_ROW) return
             player.seekToNextMediaItem()
             player.prepare()
@@ -471,5 +488,7 @@ class PlaybackService : MediaSessionService() {
         const val RESUME_DELAY_MS = 1_500L
         const val WIDGET_ART_PX = 256
         const val MAX_FAILED_IN_ROW = 3
+        const val MAX_RETRIES = 2
+        const val RETRY_GAP_MS = 20_000L
     }
 }

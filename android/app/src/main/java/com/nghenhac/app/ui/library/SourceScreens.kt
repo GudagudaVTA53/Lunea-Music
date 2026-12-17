@@ -57,7 +57,7 @@ internal fun SourceParents(library: SourceLibrary, onOpen: (SourceParent) -> Uni
             title = { it.label },
             count = { "${songCount(it)} bài" },
             detail = { parent ->
-                val unit = if (parent == SourceParent.VOCALOID) "giọng" else "bộ"
+                val unit = if (parent == SourceParent.VOCALOID) "ca sĩ" else "bộ"
                 "${library.of(parent).count { it.known }} $unit · ${songCount(parent)} bài"
             },
             cover = { library.of(it).firstOrNull()?.tracks?.firstOrNull()?.contentUri },
@@ -71,15 +71,11 @@ internal fun SourceParents(library: SourceLibrary, onOpen: (SourceParent) -> Uni
 internal fun SourceSeriesList(
     parent: SourceParent,
     library: SourceLibrary,
-    /** Nhạc Vocaloid: true = chia theo producer, false = theo giọng. */
-    byProducer: Boolean,
-    onByProducer: (Boolean) -> Unit,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
     onOpen: (SourceSeries) -> Unit,
 ) {
-    val vocaloid = parent == SourceParent.VOCALOID
-    val series = if (vocaloid && byProducer) library.producers else library.of(parent)
+    val series = library.of(parent)
     SongGrid(contentPadding = contentPadding) { cells ->
         wide {
             Row(Modifier.statusBarsPadding().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -88,14 +84,6 @@ internal fun SourceSeriesList(
                 }
                 Text(parent.label, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 ListLookButton()
-            }
-        }
-        if (vocaloid) {
-            wide {
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !byProducer, onClick = { onByProducer(false) }, label = { Text("Theo giọng") })
-                    FilterChip(selected = byProducer, onClick = { onByProducer(true) }, label = { Text("Theo producer") })
-                }
             }
         }
         if (series.isEmpty()) {
@@ -109,6 +97,7 @@ internal fun SourceSeriesList(
             count = { "${it.songs.size} bài" },
             cover = { it.tracks.first().contentUri },
             onOpen = onOpen,
+            round = parent == SourceParent.VOCALOID,
         )
     }
 }

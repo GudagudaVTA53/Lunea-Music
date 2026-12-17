@@ -35,6 +35,7 @@ class YouTubeStream(
     /** Các cỡ hình có thể chọn, từ nhỏ tới lớn. */
     val heights: List<Int>,
     val expiresAtMs: Long,
+    internal val step: Int = 0,
 )
 
 /** [unavailable]: YouTube không cho phát bài này, thử lại cũng vậy. */
@@ -64,11 +65,12 @@ class YouTubeStreams(http: HttpClient, private val tube: InnerTube) {
         val key = "$videoId:$kind:$maxHeight"
         return locks[Math.floorMod(key.hashCode(), locks.size)].withLock {
             cache[key]?.takeIf { it !== rejected && it.expiresAtMs > System.currentTimeMillis() }?.let { return@withLock it }
-            val order = SOURCES.sortedBy { it == rejected?.source }
+            val first = if (rejected == null) 0 else rejected.step + 1
             var failure: Throwable? = null
-            for (source in order) {
+            for (turn in first until first + STEPS.size) {
+                val step = turn % STEPS.size
                 try {
-                    val stream = extract(videoId, kind, maxHeight, source) ?: continue
+                    val stream = extract(videoId, kind, maxHeight, step) ?: continue
                     if (cache.size > MAX_CACHED) cache.clear()
                     cache[key] = stream
                     return@withLock stream
@@ -87,7 +89,8 @@ class YouTubeStreams(http: HttpClient, private val tube: InnerTube) {
         }
     }
 
-    private suspend fun extract(videoId: String, kind: StreamKind, maxHeight: Int, source: String): YouTubeStream? {
+    private suspend fun extract(videoId: String, kind: StreamKind, maxHeight: Int, step: Int): YouTubeStream? {
+        val source = STEPS[step]
         val video = kind != StreamKind.AUDIO
         val hints = ContentHints(
             playbackClientOverrideId = source,
@@ -110,12 +113,14 @@ class YouTubeStreams(http: HttpClient, private val tube: InnerTube) {
             videoUrl = found.videoUrl,
             heights = found.availableVideoHeights.filter { it <= MAX_HEIGHT }.sorted(),
             expiresAtMs = expires - EXPIRY_MARGIN_MS,
+            step = step,
         )
     }
 
     companion object {
         /** Nhanh nhất đứng trước. Hai nguồn sau chỉ dùng khi nguồn đầu bị từ chối. */
-        private val SOURCES = listOf("VISIONOS_0_1", "TVHTML5_SAMSUNG", "IOS_PRODUCER")
+        private const val MAIN = "VISIONOS_0_1"
+        private val STEPS = listOf(MAIN, MAIN, "TVHTML5_SAMSUNG", "IOS_PRODUCER")
         const val MAX_HEIGHT = 1080
         private const val MAX_CACHED = 100
         private const val DEFAULT_LIFE_MS = 60 * 60_000L

@@ -43,8 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.media3.common.Player
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.CircleShape
@@ -53,7 +51,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
+import androidx.activity.compose.LocalActivity
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.withFrameMillis
+import androidx.core.view.WindowCompat
 import com.nghenhac.app.data.settings.CoverShape
+import com.nghenhac.app.data.settings.PlayerFace
+import com.nghenhac.app.ui.theme.LocalPaint
+import com.nghenhac.app.ui.theme.corner
+import com.nghenhac.app.ui.theme.rememberMotion
+import kotlinx.coroutines.delay
 import com.nghenhac.app.data.youtube.download.DownloadRequest
 import com.nghenhac.app.ui.youtube.DownloadButton
 import com.nghenhac.app.ui.audio.AudioInfoChip
@@ -86,6 +96,9 @@ fun NowPlayingScreen(
     onAskAi: (() -> Unit)? = null,
     onVideo: () -> Unit = {},
     onEqualizer: () -> Unit,
+    favorite: Boolean = false,
+    onFavorite: (() -> Unit)? = null,
+    onStage: () -> Unit = {},
     /** Trang Đang chờ và Đã nghe. */
     queue: @Composable () -> Unit,
     viewModel: SongViewModel = viewModel(factory = SongViewModel.Factory),
@@ -102,6 +115,36 @@ fun NowPlayingScreen(
         scope.launch { pager.animateScrollToPage(PlayerPage.DISC.ordinal) }
     }
 
+    val actions = PlayerActions(onPlayPause, onNext, onPrevious, onSeek, onToggleShuffle, onCycleRepeat, onFavorite)
+    if (look.face != PlayerFace.PLAIN) {
+        val face = rememberFace(look.face, state.artworkUri)
+        DarkBarIcons(face.dark)
+        FaceTheme(face) {
+            FaceWall(face, state.artworkUri)
+            Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp)) {
+                TopBar(state, pager.currentPage == PlayerPage.QUEUE.ordinal, onClose, onEqualizer, onVideo, onAskAi, onStage) { page ->
+                    scope.launch { pager.animateScrollToPage(page.ordinal) }
+                }
+                HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), pageSpacing = 24.dp) { index ->
+                    val active = pager.settledPage == index
+                    when (pages.getOrElse(index) { PlayerPage.DISC }) {
+                        PlayerPage.QUEUE -> queue()
+                        PlayerPage.LYRICS ->
+                            if (state.youTubeId != null) YouTubeLyricsPage(state, active, onSeek) else LyricsPage(state, viewModel, active, onSeek)
+                        PlayerPage.DISC -> BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            FaceArt(face, state, min(maxWidth, maxHeight * 0.88f), state.fraction)
+                        }
+                        PlayerPage.INFO -> InfoPage(state, viewModel, active)
+                    }
+                }
+                PageDots(pager.currentPage, pages.size)
+                FacePanel(face, Modifier.fillMaxWidth()) { FaceBody(face, state, favorite, actions) }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+        return
+    }
+
     val colors = MaterialTheme.colorScheme
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     val duration = state.durationMs.coerceAtLeast(1L)
@@ -115,25 +158,8 @@ fun NowPlayingScreen(
             .navigationBarsPadding()
             .padding(horizontal = 24.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Thu nhỏ")
-            }
-            Text(
-                text = "Đang phát",
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = {
-                val page = if (pager.currentPage == PlayerPage.QUEUE.ordinal) PlayerPage.DISC else PlayerPage.QUEUE
-                scope.launch { pager.animateScrollToPage(page.ordinal) }
-            }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Danh sách chờ") }
-            IconButton(onClick = onEqualizer) { Icon(Icons.Rounded.Tune, contentDescription = "Bộ chỉnh âm") }
-            if (state.youTubeId != null) {
-                DownloadButton(DownloadRequest(state.youTubeId, state.title, state.artist, state.artworkUri))
-            }
-            if (state.youTubeId != null) TextButton(onClick = onVideo) { Text("Video") }
-            if (onAskAi != null) TextButton(onClick = onAskAi) { Text("Hỏi AI") }
+        TopBar(state, pager.currentPage == PlayerPage.QUEUE.ordinal, onClose, onEqualizer, onVideo, onAskAi, onStage) { page ->
+            scope.launch { pager.animateScrollToPage(page.ordinal) }
         }
 
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), pageSpacing = 24.dp) { index ->
@@ -149,12 +175,24 @@ fun NowPlayingScreen(
         }
         PageDots(pager.currentPage, pages.size)
 
-        Text(
-            text = state.title,
-            style = MaterialTheme.typography.headlineSmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = state.title,
+                style = MaterialTheme.typography.headlineSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (onFavorite != null) {
+                IconButton(onClick = onFavorite) {
+                    Icon(
+                        if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = if (favorite) "Bỏ yêu thích" else "Yêu thích",
+                        tint = if (favorite) LocalPaint.current.pink else colors.onSurfaceVariant,
+                    )
+                }
+            }
+        }
         if (originalTitle != null) {
             Text(
                 text = originalTitle,
@@ -229,6 +267,50 @@ fun NowPlayingScreen(
 private enum class PlayerPage { QUEUE, LYRICS, DISC, INFO }
 
 @Composable
+private fun TopBar(
+    state: PlayerUiState,
+    queueOpen: Boolean,
+    onClose: () -> Unit,
+    onEqualizer: () -> Unit,
+    onVideo: () -> Unit,
+    onAskAi: (() -> Unit)?,
+    onStage: () -> Unit,
+    onPage: (PlayerPage) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onClose) {
+            Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Thu nhỏ")
+        }
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onStage) { Icon(Icons.Rounded.Fullscreen, contentDescription = "Toàn màn hình") }
+        IconButton(onClick = { onPage(if (queueOpen) PlayerPage.DISC else PlayerPage.QUEUE) }) {
+            Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Danh sách chờ")
+        }
+        IconButton(onClick = onEqualizer) { Icon(Icons.Rounded.Tune, contentDescription = "Bộ chỉnh âm") }
+        if (state.youTubeId != null) {
+            DownloadButton(DownloadRequest(state.youTubeId, state.title, state.artist, state.artworkUri))
+            TextButton(onClick = onVideo) { Text("Video") }
+        }
+        if (onAskAi != null) TextButton(onClick = onAskAi) { Text("Hỏi AI") }
+    }
+}
+
+@Composable
+private fun DarkBarIcons(dark: Boolean) {
+    val activity = LocalActivity.current ?: return
+    DisposableEffect(activity, dark) {
+        val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+        val before = bars.isAppearanceLightStatusBars
+        bars.isAppearanceLightStatusBars = !dark
+        bars.isAppearanceLightNavigationBars = !dark
+        onDispose {
+            bars.isAppearanceLightStatusBars = before
+            bars.isAppearanceLightNavigationBars = before
+        }
+    }
+}
+
+@Composable
 private fun PageDots(current: Int, count: Int) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 9.dp),
@@ -254,7 +336,7 @@ private fun DiscPage(state: PlayerUiState, cover: CoverShape, rotation: Animatab
                 uri = state.artworkUri,
                 title = state.title,
                 size = if (env.spec.isPlayful) side * 0.9f else side,
-                cornerRadius = if (shape == CoverShape.ROUND) side else 8.dp,
+                cornerRadius = if (shape == CoverShape.ROUND) side else corner(8.dp, 22.dp),
             )
         }
         if (env.spec.isPlayful) {
@@ -274,13 +356,15 @@ private fun DiscPage(state: PlayerUiState, cover: CoverShape, rotation: Animatab
 /** Ảnh bìa dạng đĩa than, quay khi đang phát. */
 @Composable
 private fun SpinningDisc(state: PlayerUiState, size: Dp, spin: Boolean, rotation: Animatable<Float, AnimationVector1D>) {
-    LaunchedEffect(spin) {
-        if (spin) {
+    val moving = spin && rememberMotion()
+    LaunchedEffect(moving) {
+        if (moving) {
+            var last = withFrameMillis { it }
             while (true) {
-                rotation.animateTo(
-                    targetValue = rotation.value + 360f,
-                    animationSpec = tween(DISC_TURN_MS, easing = LinearEasing),
-                )
+                delay(33)
+                val now = withFrameMillis { it }
+                rotation.snapTo((rotation.value + 360f * (now - last).coerceAtMost(200) / DISC_TURN_MS) % 360f)
+                last = now
             }
         }
     }

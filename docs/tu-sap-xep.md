@@ -36,3 +36,9 @@ App tách tên theo "feat.", "ft.", "&", "x", "và", dấu phẩy, dấu gạch 
 
 ## Nguồn: Anime, Visual Novel, Game, Vocaloid
 Hàng chip **Nguồn** trong tab Lọc, và mục **Bộ sưu tập** trong Thư viện chia tiếp theo bộ, theo giọng. Xem [ai-phan-loai.md](ai-phan-loai.md).
+
+## Sắp xếp bằng AI
+
+Mở Thư viện > Playlist > Xếp bằng AI, hoặc Cài đặt > AI. Nhắn muốn xếp thế nào, ví dụ "chia theo ngôn ngữ, riêng Sơn Tùng một nhóm".
+AI trả về các nhóm để xem trước, nhắn thêm để sửa, bấm Lưu thì thành playlist. Trùng tên playlist đã có thì bài được thêm vào đó.
+App gửi tên bài, nghệ sĩ, album, tên file, tên thư mục và nhãn đã phân loại cho nhà AI đang dùng. Không gửi file nhạc, không di chuyển file.

@@ -248,7 +248,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun skipToNext() = withController { it.seekToNext() }
+    fun skipToNext() = withController {
+        it.seekToNext()
+        if (it.playbackState == Player.STATE_IDLE) it.prepare()
+    }
 
     fun skipToPrevious() = withController {
         wentBackAt = SystemClock.uptimeMillis()
@@ -322,6 +325,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         progressJob = viewModelScope.launch {
             while (isActive) {
                 delay(PROGRESS_INTERVAL_MS)
+                _state.subscriptionCount.first { it > 0 }
                 val c = controller ?: break
                 _state.update { it.copy(positionMs = c.currentPosition.coerceAtLeast(0L)) }
             }

@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nghenhac.app.data.library.Track
 import com.nghenhac.app.ui.common.Artwork
+import com.nghenhac.app.ui.theme.corner
 import com.nghenhac.app.ui.common.formatDuration
 
 /** Một dòng bài hát: ảnh bìa, tên bài, nghệ sĩ, thời lượng. Giữ lâu để mở thêm lựa chọn (nếu có). */
@@ -40,7 +41,7 @@ fun TrackRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showArtwork) {
-            Artwork(uri = track.contentUri, title = track.title, size = 56.dp, cornerRadius = 6.dp)
+            Artwork(uri = track.contentUri, title = track.title, size = 56.dp, cornerRadius = corner(6.dp, 14.dp))
             Spacer(Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {

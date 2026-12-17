@@ -1,5 +1,15 @@
 # Lịch sử cập nhật
 
+## Chưa phát hành
+- Giao diện Lunéa với hai màu Sakura Dream và Yoru Night, nền hoa rơi và trời sao, có mascot. App chuyển sang kiểu này ở lần mở đầu.
+- Trang chủ mới: lời chào theo giờ, nhạc theo tâm trạng, nghe gần đây, lâu rồi chưa nghe.
+- Thư viện gộp album, nghệ sĩ, playlist, yêu thích, lọc và bộ sưu tập. Vocaloid chia theo ca sĩ.
+- 5 khung trình phát mới và toàn màn hình xoay ngang, có lời bài hát và Femme.
+- Sắp xếp bằng AI: nhắn muốn xếp nhạc thế nào, AI chia thành playlist. File nhạc giữ nguyên chỗ.
+- Cài đặt gom thành nhóm, bấm mới mở ra.
+- Nhạc YouTube bị ngắt giữa chừng thì tự tải tiếp, vẫn bị chặn thì mở trình phát của YouTube.
+- Hiệu ứng dừng khi tắt màn hình, app chạy nền hoặc máy bật tiết kiệm pin.
+
 ## v1.3 (17/12/2026)
 - Trang Đang chờ và Đã nghe trong trình phát, dùng cho cả nhạc trong máy và YTB: bấm để phát, kéo để đổi thứ tự, vuốt sang phải để bỏ.
 - Chọn màu giao diện: 19 màu có sẵn, theo hình nền điện thoại (Android 12 trở lên) hoặc theo ảnh bìa bài đang phát. Có nền đen hẳn cho màn hình AMOLED.

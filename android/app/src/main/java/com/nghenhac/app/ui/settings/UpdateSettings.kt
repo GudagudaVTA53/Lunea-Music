@@ -30,7 +30,6 @@ internal fun UpdateSettings() {
     var checking by remember { mutableStateOf(false) }
     var outcome by remember { mutableStateOf<Outcome?>(null) }
 
-    Section("Cập nhật")
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.nghenhac.app.data.library.Track
 import com.nghenhac.app.data.settings.GridSize
 import com.nghenhac.app.ui.common.Artwork
+import com.nghenhac.app.ui.theme.corner
 
 /** Danh sách hiện theo dòng hay theo lưới ảnh bìa, dùng chung cho mọi màn hình có bài hát. */
 data class ListLook(val grid: Boolean, val size: GridSize, val setGrid: (Boolean) -> Unit)
@@ -206,17 +207,18 @@ private fun CoverTile(
     onLongClick: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
+    val edge = corner(CORNER, 14.dp)
     val align = if (round) TextAlign.Center else TextAlign.Start
     Column(
         Modifier
-            .clip(RoundedCornerShape(CORNER))
+            .clip(RoundedCornerShape(edge))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(bottom = 10.dp),
     ) {
         Box {
-            Artwork(uri = uri, title = title, size = size, cornerRadius = if (round) size / 2 else CORNER)
+            Artwork(uri = uri, title = title, size = size, cornerRadius = if (round) size / 2 else edge)
             if (isCurrent) {
-                Box(Modifier.size(size).border(2.dp, colors.primary, RoundedCornerShape(CORNER)))
+                Box(Modifier.size(size).border(2.dp, colors.primary, RoundedCornerShape(edge)))
                 Icon(
                     Icons.Rounded.GraphicEq,
                     contentDescription = "Đang phát",

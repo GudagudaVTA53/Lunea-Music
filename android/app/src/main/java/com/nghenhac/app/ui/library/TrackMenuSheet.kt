@@ -28,6 +28,9 @@ fun TrackMenuSheet(
     onAskAi: () -> Unit,
     onEditSource: () -> Unit,
     onHide: () -> Unit,
+    favorite: Boolean,
+    onFavorite: () -> Unit,
+    onPlaylist: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
@@ -44,7 +47,9 @@ fun TrackMenuSheet(
                 modifier = Modifier.padding(top = 4.dp),
             )
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onAskAi) { Text("Hỏi AI") }
+                Button(onClick = onFavorite) { Text(if (favorite) "Bỏ yêu thích" else "Yêu thích") }
+                OutlinedButton(onClick = onPlaylist) { Text("Thêm vào playlist") }
+                OutlinedButton(onClick = onAskAi) { Text("Hỏi AI") }
                 OutlinedButton(onClick = onEditSource) { Text("Bộ nhạc") }
                 TextButton(onClick = onHide) { Text("Ẩn bài này") }
             }

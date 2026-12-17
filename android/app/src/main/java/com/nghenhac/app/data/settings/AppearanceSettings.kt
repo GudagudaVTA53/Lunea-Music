@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.callbackFlow
 enum class ThemeMode { DARK, LIGHT, SYSTEM }
 
 /** Kiểu giao diện. Tối giản là kiểu gọn, kiểu Femme có nhân vật hoạt hình và hiệu ứng. */
-enum class AppStyle { MINIMAL, FEMME }
+enum class AppStyle { LUNEA, MINIMAL, FEMME }
 
 /**
  * Màu giao diện. [seed] là màu gốc để tính ra cả bảng màu, null là lấy từ nơi khác:
@@ -52,10 +52,15 @@ enum class PlayerBackground(val label: String) { THEME("Mặc định"), COLOR("
 
 enum class MiniPlayerStyle(val label: String) { CARD("Thẻ"), PILL("Viên tròn"), COLOR("Màu ảnh bìa") }
 
+enum class PlayerFace(val label: String) {
+    PLAIN("Mặc định"), GLASS("Kính mờ"), RING("Vòng tròn"), DARK("Đêm"), PHOTO("Polaroid"), SOFT("Kem")
+}
+
 data class PlayerLook(
     val cover: CoverShape = CoverShape.AUTO,
     val background: PlayerBackground = PlayerBackground.THEME,
     val mini: MiniPlayerStyle = MiniPlayerStyle.CARD,
+    val face: PlayerFace = PlayerFace.PLAIN,
 )
 
 data class AppearanceState(
@@ -73,6 +78,7 @@ data class AppearanceState(
     val songGrid: Boolean,
     val gridSize: GridSize,
     val player: PlayerLook,
+    val mascot: Boolean,
 )
 
 /** Cài đặt giao diện. */
@@ -83,6 +89,13 @@ class AppearanceSettings(context: Context) {
 
     init {
         if (prefs.getInt(KEY_FEMME_VERSION, 1) < FEMME_VERSION) moveToAnimationLists()
+        if (prefs.getInt(KEY_LOOK_VERSION, 1) < LOOK_VERSION) {
+            prefs.edit {
+                putInt(KEY_LOOK_VERSION, LOOK_VERSION)
+                putString(KEY_STYLE, AppStyle.LUNEA.name)
+                remove(KEY_COLOR)
+            }
+        }
     }
 
     /**
@@ -100,7 +113,7 @@ class AppearanceSettings(context: Context) {
         set(value) = prefs.edit { putString(KEY_THEME_MODE, value.name) }
 
     var style: AppStyle
-        get() = enumOrDefault(prefs.getString(KEY_STYLE, null), AppStyle.MINIMAL)
+        get() = enumOrDefault(prefs.getString(KEY_STYLE, null), AppStyle.LUNEA)
         set(value) = prefs.edit { putString(KEY_STYLE, value.name) }
 
     var color: ThemeColor
@@ -119,6 +132,14 @@ class AppearanceSettings(context: Context) {
         get() = prefs.getBoolean(KEY_TRANSLATE_TITLES, true)
         set(value) = prefs.edit { putBoolean(KEY_TRANSLATE_TITLES, value) }
 
+    var mascot: Boolean
+        get() = prefs.getBoolean(KEY_MASCOT, true)
+        set(value) = prefs.edit { putBoolean(KEY_MASCOT, value) }
+
+    var stageFemme: Boolean
+        get() = prefs.getBoolean(KEY_STAGE_FEMME, true)
+        set(value) = prefs.edit { putBoolean(KEY_STAGE_FEMME, value) }
+
     var songGrid: Boolean
         get() = prefs.getBoolean(KEY_SONG_GRID, false)
         set(value) = prefs.edit { putBoolean(KEY_SONG_GRID, value) }
@@ -132,11 +153,13 @@ class AppearanceSettings(context: Context) {
             cover = enumOrDefault(prefs.getString(KEY_COVER_SHAPE, null), CoverShape.AUTO),
             background = enumOrDefault(prefs.getString(KEY_PLAYER_BACKGROUND, null), PlayerBackground.THEME),
             mini = enumOrDefault(prefs.getString(KEY_MINI_PLAYER, null), MiniPlayerStyle.CARD),
+            face = enumOrDefault(prefs.getString(KEY_PLAYER_FACE, null), PlayerFace.PLAIN),
         )
         set(value) = prefs.edit {
             putString(KEY_COVER_SHAPE, value.cover.name)
             putString(KEY_PLAYER_BACKGROUND, value.background.name)
             putString(KEY_MINI_PLAYER, value.mini.name)
+            putString(KEY_PLAYER_FACE, value.face.name)
         }
 
     val femmeAnimations: Map<String, String>
@@ -151,7 +174,7 @@ class AppearanceSettings(context: Context) {
     }
 
     fun current() = AppearanceState(
-        themeMode, style, color, pureBlack, effectsEnabled, translateTitles, femmeAnimations, songGrid, gridSize, player,
+        themeMode, style, color, pureBlack, effectsEnabled, translateTitles, femmeAnimations, songGrid, gridSize, player, mascot,
     )
 
     /** Giá trị hiện tại, rồi giá trị mới mỗi khi có thay đổi. */
@@ -178,6 +201,11 @@ class AppearanceSettings(context: Context) {
         const val KEY_COVER_SHAPE = "cover_shape"
         const val KEY_PLAYER_BACKGROUND = "player_background"
         const val KEY_MINI_PLAYER = "mini_player"
+        const val KEY_PLAYER_FACE = "player_face"
+        const val KEY_MASCOT = "mascot"
+        const val KEY_STAGE_FEMME = "stage_femme"
+        const val KEY_LOOK_VERSION = "look_version"
+        const val LOOK_VERSION = 2
         const val KEY_FEMME_PREFIX = "femme_"
         const val KEY_FEMME_VERSION = "animation_list_version"
         const val FEMME_VERSION = 2

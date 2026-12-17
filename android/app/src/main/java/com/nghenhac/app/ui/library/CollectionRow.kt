@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nghenhac.app.ui.common.Artwork
+import com.nghenhac.app.ui.theme.corner
 
 /** Một dòng album hoặc nghệ sĩ. Nghệ sĩ dùng ảnh tròn như các app nghe nhạc quen thuộc. */
 @Composable
@@ -36,7 +37,7 @@ fun CollectionRow(
             uri = artworkUri,
             title = title,
             size = 64.dp,
-            cornerRadius = if (round) 32.dp else 4.dp,
+            cornerRadius = if (round) 32.dp else corner(4.dp, 14.dp),
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {

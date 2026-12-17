@@ -28,10 +28,24 @@ data class StyleSpec(
     /** Ảnh tròn trong Cài đặt, Kiểu giao diện. null = vòng tròn màu. */
     @DrawableRes val previewImage: Int? = null,
 ) {
-    val isPlayful: Boolean get() = style != AppStyle.MINIMAL
+    val isPlayful: Boolean get() = style == AppStyle.FEMME
+    val isLunea: Boolean get() = style == AppStyle.LUNEA
 }
 
 fun specFor(style: AppStyle): StyleSpec = when (style) {
+    AppStyle.LUNEA -> StyleSpec(
+        style = style,
+        label = "Lunéa",
+        accentDark = Color(0xFFBDA6F2),
+        accentLight = Color(0xFF7A63B0),
+        secondary = Color(0xFFECAACB),
+        backgroundDark = Color(0xFF241F36),
+        backgroundLight = Color(0xFFF4E7F8),
+        particles = emptyList(),
+        cornerRadiusDp = 18,
+        greeting = "Lunéa",
+        previewImage = R.drawable.mascot,
+    )
     AppStyle.MINIMAL -> StyleSpec(
         style = style,
         label = "Tối giản",

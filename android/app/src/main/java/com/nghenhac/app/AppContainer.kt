@@ -8,6 +8,9 @@ import com.nghenhac.app.data.db.AppDatabase
 import com.nghenhac.app.data.library.BuiltinMusic
 import com.nghenhac.app.data.library.LibraryRepository
 import com.nghenhac.app.data.library.PlayHistory
+import com.nghenhac.app.data.ai.AiOrganizer
+import com.nghenhac.app.playback.BlockedSongs
+import com.nghenhac.app.data.library.UserLists
 import com.nghenhac.app.data.library.MediaStoreScanner
 import com.nghenhac.app.data.settings.AppearanceSettings
 import com.nghenhac.app.data.settings.AudioSettings
@@ -124,6 +127,12 @@ class AppContainer(context: Context) {
     }
 
     val playHistory: PlayHistory by lazy { PlayHistory(File(appContext.filesDir, "da-nghe.json"), appScope) }
+
+    val aiOrganizer: AiOrganizer by lazy { AiOrganizer(aiHub, userLists, appScope) }
+
+    val blockedSongs = BlockedSongs()
+
+    val userLists: UserLists by lazy { UserLists(File(appContext.filesDir, "playlist.json"), appScope) }
 
     val sortingRepository: SortingRepository by lazy {
         SortingRepository(

@@ -41,6 +41,7 @@ data class SettingsUiState(
     val songGrid: Boolean,
     val gridSize: GridSize,
     val player: PlayerLook,
+    val mascot: Boolean,
 )
 
 class SettingsViewModel(
@@ -115,6 +116,10 @@ class SettingsViewModel(
         appearance.gridSize = size
     }
 
+    fun setMascot(enabled: Boolean) {
+        appearance.mascot = enabled
+    }
+
     fun setPlayerLook(look: PlayerLook) {
         appearance.player = look
     }
@@ -131,6 +136,7 @@ class SettingsViewModel(
         songGrid = appearance.songGrid,
         gridSize = appearance.gridSize,
         player = appearance.player,
+        mascot = appearance.mascot,
     )
 
     companion object {

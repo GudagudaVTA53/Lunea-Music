@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             splashScreen.setSplashScreenTheme(
                 when {
+                    style == AppStyle.LUNEA -> if (dark) R.style.Theme_Lunea_Yoru else R.style.Theme_Lunea_Sakura
                     femme && dark -> R.style.Theme_Lunea_Femme
                     femme -> R.style.Theme_Lunea_FemmeLight
                     dark -> R.style.Theme_Lunea
