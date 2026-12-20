@@ -1,5 +1,8 @@
 # Lịch sử cập nhật
 
+## v1.5.1 (20/12/2026)
+- Sửa lỗi Phát ngẫu nhiên chỉ phát một phần danh sách: giờ phát đủ mọi bài, kể cả khi bật trộn bài giữa chừng.
+
 ## v1.5 (20/12/2026)
 - Có thêm bản cho Windows 10, 11: tải `Lunea-Setup.exe`. Từ bản này Android và Windows dùng chung số phiên bản.
 - Android: nút trái tim khi đang nghe, ở thanh phát nhỏ và trình phát, dùng được cho cả bài YouTube.

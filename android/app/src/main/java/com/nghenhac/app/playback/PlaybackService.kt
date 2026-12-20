@@ -174,6 +174,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         if (prefs.bitPerfect && ONLY_NEAR_BIT_PERFECT) new.setPreferredAudioDevice(usbDac(this))
         new.addListener(playerListener)
+        new.addListener(FullShuffle(new))
         new.addListener(
             PlayCounter(new, serviceScope) { mediaId ->
                 val trackId = mediaId.toLongOrNull() ?: return@PlayCounter
