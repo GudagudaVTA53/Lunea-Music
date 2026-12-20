@@ -6,7 +6,7 @@ Tab YTB trong app Android dùng và dựa theo các dự án sau.
 |---|---|---|
 | [InnerTubeX](https://github.com/MetrolistGroup/innertubex) | Thư viện gọi YouTube Music: trang chủ, tìm kiếm, album, địa chỉ phát | GPL-3.0 |
 | [Metrolist](https://github.com/MetrolistGroup/Metrolist) | Cách lấy địa chỉ phát và cách nhận phiên sau khi đăng nhập, viết lại gọn hơn | GPL-3.0 |
-| [jump3r](https://github.com/Sciss/jump3r) | Nén MP3 khi tải về, bản Java của LAME | LGPL-2.1 trở lên |
+| [jump3r](https://codeberg.org/sciss/jump3r) | Nén MP3 khi tải về, bản Java của LAME | LGPL-2.1 trở lên |
 
 Toàn văn GPL-3.0: [GPL-3.0.txt](GPL-3.0.txt).
 
