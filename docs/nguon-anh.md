@@ -15,7 +15,7 @@ Nhân vật và tranh thuộc bản quyền của nhà làm game Drunken Goddess
 - `res/drawable-xxhdpi/widget_game_*` và `res/drawable-nodpi/widget_preview.webp`: cắt và tô màu lại từ ảnh giao diện game.
 
 ## Ảnh chụp trong README
-Ảnh bìa trong ảnh chụp bản Windows, Trang chủ và Yêu thích được vẽ bằng mã.
+Ảnh bìa trong các ảnh chụp được vẽ bằng mã.
 
 ## Font chữ
 - **Be Vietnam Pro** (Regular, Medium, SemiBold, Bold), từ kho google/fonts trên GitHub.

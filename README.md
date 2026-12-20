@@ -56,9 +56,9 @@ Có bản mới thì app tự báo.
 ## Bản Android
 
 <p align="center">
-  <img src="docs/images/trinh-phat.webp" width="30%" alt="Trình phát, kiểu Tối giản" />
-  <img src="docs/images/trinh-phat-femme.webp" width="30%" alt="Trình phát, kiểu Femme" />
-  <img src="docs/images/ytb-trang-chu.webp" width="30%" alt="Trang chủ tab YTB" />
+  <img src="docs/images/trinh-phat-mac-dinh.webp" width="31%" alt="Trình phát, khung Mặc định" />
+  <img src="docs/images/trinh-phat-kinh-mo.webp" width="31%" alt="Trình phát, khung Kính mờ" />
+  <img src="docs/images/trinh-phat-vong-tron.webp" width="31%" alt="Trình phát, khung Vòng tròn" />
 </p>
 
 ### Dịch lời bài hát
@@ -68,7 +68,7 @@ Có bản mới thì app tự báo.
 - Lời chạy theo nhạc, bấm vào dòng để tua tới đó.
 
 <p align="center">
-  <img src="docs/images/loi-vietsub.webp" height="440" alt="Lời bài hát kèm Vietsub" />
+  <img src="docs/images/loi-phien-am-vietsub.webp" width="31%" alt="Lời bài hát kèm phiên âm và Vietsub" />
 </p>
 
 ### Tải nhạc và video
@@ -78,8 +78,8 @@ Có bản mới thì app tự báo.
 - Nhạc tải về có sẵn tên bài, ca sĩ, ảnh bìa và tự hiện trong Thư viện, nghe không cần mạng.
 
 <p align="center">
-  <img src="docs/images/ytb-menu-bai.webp" height="440" alt="Menu của bài, có nút Tải về" />
-  <img src="docs/images/ytb-tai-ve.webp" height="440" alt="Chọn chất lượng nhạc và video khi tải" />
+  <img src="docs/images/ytb-menu.webp" width="31%" alt="Menu của bài, có nút Yêu thích và Tải về" />
+  <img src="docs/images/ytb-tai.webp" width="31%" alt="Chọn chất lượng nhạc và video khi tải" />
 </p>
 
 ### Nghe YouTube Music
@@ -88,7 +88,8 @@ Có bản mới thì app tự báo.
 - Đăng nhập để xem thư viện và bấm Thích.
 
 <p align="center">
-  <img src="docs/images/ytb-tim-kiem.webp" height="440" alt="Tìm kiếm trong tab YTB" />
+  <img src="docs/images/ytb-nha.webp" width="31%" alt="Trang chủ tab YTB" />
+  <img src="docs/images/ytb-tim.webp" width="31%" alt="Tìm kiếm trong tab YTB" />
 </p>
 
 ### Nghe nhạc trong máy
@@ -122,7 +123,13 @@ Có bản mới thì app tự báo.
 - Xem bài theo danh sách hoặc lưới.
 
 <p align="center">
-  <img src="docs/images/cai-dat-giao-dien.webp" height="440" alt="Cài đặt giao diện" />
+  <img src="docs/images/trinh-phat-polaroid.webp" width="23%" alt="Trình phát, khung Polaroid" />
+  <img src="docs/images/trinh-phat-kem.webp" width="23%" alt="Trình phát, khung Kem" />
+  <img src="docs/images/trinh-phat-nhan-vat.webp" width="23%" alt="Trình phát, kiểu Femme" />
+  <img src="docs/images/cai-dat.webp" width="23%" alt="Cài đặt giao diện" />
+</p>
+<p align="center">
+  <img src="docs/images/toan-man-hinh-ngang.webp" width="94%" alt="Toàn màn hình xoay ngang, có lời bài hát" />
 </p>
 
 ## Tài liệu
@@ -140,7 +147,7 @@ Có bản mới thì app tự báo.
 ## Ghi chú
 
 - Mã nguồn trong kho này là của bản Android.
-- Tên bài, nghệ sĩ và ảnh bìa trong các ảnh chụp bản Windows, Trang chủ và Yêu thích là dữ liệu mẫu.
+- Tên bài, nghệ sĩ và ảnh bìa trong các ảnh chụp là dữ liệu mẫu.
 - Phần YouTube (tab YTB) dùng và dựa theo mã nguồn của [Metrolist](https://github.com/MetrolistGroup/Metrolist) và thư viện [InnerTubeX](https://github.com/MetrolistGroup/innertubex) của cùng nhóm, giấy phép GPL-3.0. Chi tiết: [docs/giay-phep/metrolist.md](docs/giay-phep/metrolist.md).
 - Nén MP3 bằng [jump3r](https://github.com/Sciss/jump3r). Font chữ [Be Vietnam Pro](https://github.com/google/fonts/tree/main/ofl/bevietnampro), [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) và [M PLUS Rounded 1c](https://github.com/google/fonts/tree/main/ofl/mplusrounded1c).
 - Nhân vật Femme thuộc bản quyền của nhà làm game Drunken Goddess Reflux. Xem [nguồn ảnh](docs/nguon-anh.md).
