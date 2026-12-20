@@ -1,5 +1,16 @@
 # Lịch sử cập nhật
 
+## v1.5 (20/12/2026)
+- Có thêm bản cho Windows 10, 11: tải `Lunea-Setup.exe`. Từ bản này Android và Windows dùng chung số phiên bản.
+- Android: nút trái tim khi đang nghe, ở thanh phát nhỏ và trình phát, dùng được cho cả bài YouTube.
+- Android: mục Yêu thích chứa cả nhạc trong máy và nhạc YouTube, phát chung một danh sách.
+- Windows: chọn được ổ đĩa và thư mục khi cài.
+- Windows: chọn mascot, nhân vật tự thêm hoặc để trống ngay trong toàn màn hình. Để trống thì trình phát nằm giữa.
+- Windows: xếp nhạc theo số đĩa và số bài.
+- Windows: Xếp bằng AI thành mục riêng ở thanh bên.
+- Windows: lấy ảnh bìa, thông tin và lời cho cả thư viện trong một lần.
+- Windows: hỏi AI để lấy lời, dịch lại theo ngữ cảnh của bài.
+
 ## v1.4 (17/12/2026)
 - Giao diện Lunéa với hai màu Sakura Dream và Yoru Night, nền hoa rơi và trời sao, có mascot. App chuyển sang kiểu này ở lần mở đầu.
 - Trang chủ mới: lời chào theo giờ, nhạc theo tâm trạng, nghe gần đây, lâu rồi chưa nghe.

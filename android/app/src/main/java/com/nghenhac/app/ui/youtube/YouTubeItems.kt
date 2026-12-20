@@ -23,6 +23,8 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.SmartDisplay
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -121,6 +123,8 @@ internal fun YouTubeCard(item: YTItem, onClick: () -> Unit) {
 
 /** Các việc làm được với một bài. */
 class SongActions(
+    val favorite: Boolean,
+    val onFavorite: () -> Unit,
     val onRadio: () -> Unit,
     val onNext: () -> Unit,
     val onQueue: () -> Unit,
@@ -169,13 +173,14 @@ internal fun SongMenuSheet(song: SongItem, actions: SongActions, onDismiss: () -
                     Text(label, Modifier.padding(start = 20.dp))
                 }
             }
+            entry(if (actions.favorite) Icons.Rounded.HeartBroken else Icons.Rounded.FavoriteBorder, if (actions.favorite) "Bỏ yêu thích" else "Yêu thích", actions.onFavorite)
             entry(Icons.AutoMirrored.Rounded.PlaylistPlay, "Phát tiếp theo", actions.onNext)
             entry(Icons.AutoMirrored.Rounded.PlaylistAdd, "Thêm vào hàng chờ", actions.onQueue)
             entry(Icons.Rounded.Radio, "Phát các bài giống vậy", actions.onRadio)
             entry(Icons.Rounded.SmartDisplay, "Xem video", actions.onVideo)
             entry(Icons.Rounded.Download, "Tải về", actions.onDownload)
-            entry(Icons.Rounded.FavoriteBorder, "Thích", actions.onLike)
-            entry(Icons.Rounded.HeartBroken, "Bỏ thích", actions.onUnlike)
+            entry(Icons.Rounded.ThumbUp, "Thích trên YouTube", actions.onLike)
+            entry(Icons.Rounded.ThumbDown, "Bỏ thích trên YouTube", actions.onUnlike)
             entry(Icons.Rounded.Person, "Mở nghệ sĩ", actions.onArtist)
             entry(Icons.Rounded.Album, "Mở album", actions.onAlbum)
         }

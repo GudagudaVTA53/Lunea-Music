@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -34,6 +35,7 @@ import com.nghenhac.app.ui.search.SearchResults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TextButton
@@ -49,6 +51,11 @@ import com.nghenhac.app.data.library.GroupSort
 import com.nghenhac.app.data.library.SongSort
 import com.nghenhac.app.data.library.Track
 import com.nghenhac.app.data.library.Lists
+import com.nghenhac.app.data.library.PlayedSong
+import com.nghenhac.app.playback.toMediaItem
+import com.nghenhac.app.playback.youTubeId
+import com.nghenhac.app.playback.youTubeMediaItem
+import androidx.media3.common.MediaItem
 import com.nghenhac.app.data.library.UserLists
 import com.nghenhac.app.ui.common.rememberSorted
 import com.nghenhac.app.data.settings.SortScreen
@@ -100,11 +107,17 @@ fun LibraryScreen(
     onOpenAlbum: (Long?) -> Unit,
     lists: Lists,
     userLists: UserLists,
+    onPlayItems: (List<MediaItem>, Int) -> Unit,
+    onShuffleItems: (List<MediaItem>) -> Unit,
     onOrganize: () -> Unit,
     filter: @Composable () -> Unit,
 ) {
     val byId = remember(tracks) { tracks.orEmpty().associateBy { it.id } }
-    val favorites = remember(byId, lists.favorites) { lists.favorites.asReversed().mapNotNull(byId::get) }
+    val online = remember(lists.online) { lists.online.associateBy { onlineKey(it.mediaId) } }
+    val favorites = remember(byId, lists.favorites, online) {
+        lists.favorites.asReversed().mapNotNull { id -> id.toLongOrNull()?.let(byId::get) ?: online[onlineKey(id)]?.toRow() }
+    }
+    var onlineMenu by remember { mutableStateOf<PlayedSong?>(null) }
     val playlists = remember(byId, lists.playlists) { lists.playlists.map { OpenList(it, it.trackIds.mapNotNull(byId::get)) } }
     var openListId by rememberSaveable { mutableStateOf<String?>(null) }
     val openedList = openListId?.let { id -> playlists.firstOrNull { it.playlist.id == id } }
@@ -134,6 +147,19 @@ fun LibraryScreen(
         openArtist = null
     }
     BackHandler(enabled = searchOpen && openedAlbum == null && openedArtist == null && openedParent == null) { closeSearch() }
+
+    onlineMenu?.let { song ->
+        ModalBottomSheet(onDismissRequest = { onlineMenu = null }) {
+            Text(song.title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+            TextButton(
+                onClick = {
+                    userLists.toggleFavorite(song)
+                    onlineMenu = null
+                },
+                modifier = Modifier.padding(start = 12.dp).navigationBarsPadding().padding(bottom = 16.dp),
+            ) { Text("Bỏ yêu thích") }
+        }
+    }
 
     when {
         openedAlbum != null -> CollectionDetail(
@@ -269,12 +295,23 @@ fun LibraryScreen(
                 ) {
                     when {
                         tracks == null || songs == null -> Centered { CircularProgressIndicator() }
+                        !songsOnly && tab == LibraryTab.FAVORITES -> if (favorites.isEmpty()) {
+                            Centered { Text("Chưa có bài nào") }
+                        } else {
+                            val items = { list: List<Track> -> list.map { online[it.id]?.toMediaItem() ?: it.toMediaItem() } }
+                            Favorites(
+                                tracks = favorites,
+                                sort = sort,
+                                currentMediaId = currentMediaId?.let { id -> if (youTubeId(id) != null) onlineKey(id).toString() else id },
+                                onPlay = { list, index -> onPlayItems(items(list), index) },
+                                onShuffle = { onShuffleItems(items(it)) },
+                                onTrackMenu = { track -> online[track.id]?.let { onlineMenu = it } ?: onTrackMenu(track) },
+                            )
+                        }
                         tracks.isEmpty() -> Centered { EmptyLibrary(isScanning, onRescan) }
                         songsOnly -> SongList(songs, sort, currentMediaId, onPlay, onShuffle, onTrackMenu)
                         tab == LibraryTab.FILTER -> filter()
                         tab == LibraryTab.PLAYLISTS -> PlaylistGrid(playlists, { userLists.create(it) }, onOrganize) { openListId = it.playlist.id }
-                        tab == LibraryTab.FAVORITES ->
-                            if (favorites.isEmpty()) Centered { Text("Chưa có bài nào") } else Favorites(favorites, sort, currentMediaId, onPlay, onShuffle, onTrackMenu)
                         tab == LibraryTab.ALBUMS -> SongGrid { cells ->
                             wide { GroupHeader("${albums.size} album", SortScreen.ALBUMS, sort) }
                             groups(
@@ -538,6 +575,25 @@ private fun SectionHeader(text: String) {
         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
     )
 }
+
+private fun onlineKey(mediaId: String) = -1L - (mediaId.hashCode().toLong() and 0xffffffffL)
+
+private fun PlayedSong.toMediaItem() = youTubeMediaItem(checkNotNull(youTubeId(mediaId)), title, artist, artwork, video)
+
+private fun PlayedSong.toRow() = Track(
+    id = onlineKey(mediaId),
+    contentUri = artwork.orEmpty(),
+    title = title,
+    artist = artist,
+    album = "",
+    albumId = 0,
+    durationMs = durationMs,
+    folder = "",
+    fileName = "",
+    mimeType = "",
+    sizeBytes = 0,
+    dateModified = 0,
+)
 
 private const val NEWEST_COUNT = 3
 private const val NEWEST_MAX = 20

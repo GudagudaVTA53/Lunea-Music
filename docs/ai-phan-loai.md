@@ -7,7 +7,7 @@ Dùng được Gemini, ChatGPT, Grok. App chỉ lên mạng khi bấm nút AI ho
 |---|---|---|
 | Gemini | aistudio.google.com/apikey | Có gói miễn phí. Là nhà duy nhất dùng được cho Chép lời |
 | ChatGPT | platform.openai.com/api-keys | Phải nạp tiền API, gói ChatGPT Plus không tính |
-| Grok | console.x.ai | Phải nạp tiền API |
+| Grok | console.x.ai/team/default/api-keys | Phải nạp tiền API |
 
 Sao chép khóa rồi vào **Cài đặt** → **Nâng cao** → **AI** → bấm tên nhà → **Dán**. Hiện "Đã lưu ••••" kèm 4 ký tự cuối là xong.
 

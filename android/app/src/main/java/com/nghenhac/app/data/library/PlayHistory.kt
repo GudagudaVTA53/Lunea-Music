@@ -21,6 +21,7 @@ data class PlayedSong(
     val artist: String,
     val artwork: String? = null,
     val video: Boolean = false,
+    val durationMs: Long = 0,
 )
 
 /** Các bài nghe gần đây, mới nhất đứng trước, mỗi bài một dòng. Chỉ lưu trên máy. */

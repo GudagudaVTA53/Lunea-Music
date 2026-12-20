@@ -67,6 +67,12 @@ import com.metrolist.innertubex.pages.ArtistItem
 import com.metrolist.innertubex.pages.BrowseLink
 import com.metrolist.innertubex.pages.Section
 import com.metrolist.innertubex.pages.SongItem
+import com.nghenhac.app.appContainer
+import com.nghenhac.app.data.library.PlayedSong
+import com.nghenhac.app.data.youtube.isVideo
+import com.nghenhac.app.data.youtube.names
+import com.nghenhac.app.data.youtube.thumbnailAt
+import com.nghenhac.app.playback.youTubeMediaId
 import com.metrolist.innertubex.pages.YTItem
 import com.nghenhac.app.data.youtube.YouTubeFilter
 import com.nghenhac.app.data.youtube.YouTubeLibrary
@@ -168,11 +174,19 @@ fun YouTubeScreen(
         }
     }
 
+    val userLists = context.appContainer.userLists
+    val lists by userLists.lists.collectAsStateWithLifecycle()
     menuSong?.let { song ->
         SongMenuSheet(
             song = song,
             onDismiss = { menuSong = null },
             actions = SongActions(
+                favorite = youTubeMediaId(song.id) in lists.favorites,
+                onFavorite = {
+                    userLists.toggleFavorite(
+                        PlayedSong(youTubeMediaId(song.id), song.title, song.artists.names(), song.thumbnail?.thumbnailAt(544), song.isVideo, (song.durationSeconds ?: 0) * 1_000L),
+                    )
+                },
                 onRadio = { onPlayRadio(song) },
                 onNext = { onQueue(song, true) },
                 onQueue = { onQueue(song, false) },

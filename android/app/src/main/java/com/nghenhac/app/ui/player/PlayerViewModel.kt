@@ -152,8 +152,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     // ------------------------------------------------------------------ lệnh
 
     /** Phát cả danh sách [tracks], bắt đầu từ bài thứ [startIndex]. */
-    fun playTracks(tracks: List<Track>, startIndex: Int) = withController { c ->
-        c.setMediaItems(tracks.map { it.toMediaItem() }, startIndex, 0L)
+    fun playTracks(tracks: List<Track>, startIndex: Int) = playItems(tracks.map { it.toMediaItem() }, startIndex)
+
+    fun playItems(items: List<MediaItem>, startIndex: Int) = withController { c ->
+        c.setMediaItems(items, startIndex, 0L)
         c.prepare()
         c.play()
     }
@@ -277,10 +279,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Phát ngẫu nhiên cả danh sách. */
-    fun shuffleAll(tracks: List<Track>) = withController { c ->
-        if (tracks.isEmpty()) return@withController
+    fun shuffleAll(tracks: List<Track>) = shuffleItems(tracks.map { it.toMediaItem() })
+
+    fun shuffleItems(items: List<MediaItem>) = withController { c ->
+        if (items.isEmpty()) return@withController
         c.shuffleModeEnabled = true
-        c.setMediaItems(tracks.map { it.toMediaItem() }, tracks.indices.random(), 0L)
+        c.setMediaItems(items, items.indices.random(), 0L)
         c.prepare()
         c.play()
     }

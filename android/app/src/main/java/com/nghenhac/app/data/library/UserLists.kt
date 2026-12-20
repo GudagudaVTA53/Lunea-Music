@@ -17,7 +17,11 @@ import java.util.UUID
 
 data class Playlist(val id: String, val name: String, val trackIds: List<Long> = emptyList())
 
-data class Lists(val favorites: List<Long> = emptyList(), val playlists: List<Playlist> = emptyList())
+data class Lists(
+    val favorites: List<String> = emptyList(),
+    val online: List<PlayedSong> = emptyList(),
+    val playlists: List<Playlist> = emptyList(),
+)
 
 class UserLists(private val file: File, private val scope: CoroutineScope) {
     private val lock = Mutex()
@@ -26,7 +30,15 @@ class UserLists(private val file: File, private val scope: CoroutineScope) {
 
     private val loading = scope.launch(Dispatchers.IO) { _lists.value = read() }
 
-    fun toggleFavorite(trackId: Long) = change { it.copy(favorites = it.favorites.toggled(trackId)) }
+    fun toggleFavorite(trackId: Long) = change { it.copy(favorites = it.favorites.toggled(trackId.toString())) }
+
+    fun toggleFavorite(song: PlayedSong) = change { lists ->
+        val others = lists.online.filter { it.mediaId != song.mediaId }
+        lists.copy(
+            favorites = lists.favorites.toggled(song.mediaId),
+            online = if (song.mediaId in lists.favorites) others else others + song,
+        )
+    }
 
     fun create(name: String, trackId: Long? = null) = change {
         it.copy(playlists = it.playlists + Playlist(UUID.randomUUID().toString(), name, listOfNotNull(trackId)))
@@ -52,7 +64,7 @@ class UserLists(private val file: File, private val scope: CoroutineScope) {
         lists.copy(playlists = lists.playlists.map { if (it.id == id) change(it) else it })
     }
 
-    private fun List<Long>.toggled(id: Long) = if (id in this) this - id else this + id
+    private fun <T> List<T>.toggled(id: T) = if (id in this) this - id else this + id
 
     private fun change(edit: (Lists) -> Lists) {
         scope.launch(Dispatchers.IO) {
@@ -67,7 +79,20 @@ class UserLists(private val file: File, private val scope: CoroutineScope) {
     private fun read(): Lists = try {
         val root = JSONObject(file.readText())
         Lists(
-            favorites = root.getJSONArray("favorites").longs(),
+            favorites = root.getJSONArray("favorites").let { list -> List(list.length()) { list.getString(it) } },
+            online = root.optJSONArray("online")?.let { list ->
+                List(list.length()) { i ->
+                    val song = list.getJSONObject(i)
+                    PlayedSong(
+                        mediaId = song.getString("id"),
+                        title = song.optString("title"),
+                        artist = song.optString("artist"),
+                        artwork = song.optString("artwork").ifEmpty { null },
+                        video = song.optBoolean("video"),
+                        durationMs = song.optLong("duration"),
+                    )
+                }
+            }.orEmpty(),
             playlists = root.getJSONArray("playlists").let { list ->
                 List(list.length()) { i ->
                     val item = list.getJSONObject(i)
@@ -87,6 +112,15 @@ class UserLists(private val file: File, private val scope: CoroutineScope) {
     private fun write(lists: Lists) {
         val root = JSONObject()
             .put("favorites", JSONArray(lists.favorites))
+            .put(
+                "online",
+                JSONArray(
+                    lists.online.map {
+                        JSONObject().put("id", it.mediaId).put("title", it.title).put("artist", it.artist)
+                            .put("artwork", it.artwork).put("video", it.video).put("duration", it.durationMs)
+                    },
+                ),
+            )
             .put(
                 "playlists",
                 JSONArray(

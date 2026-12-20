@@ -6,27 +6,60 @@
 
 Một dự án nghe nhạc mã nguồn mở, được phát triển dành cho người Việt.
 
-Nghe nhạc trong máy và YouTube Music, **dịch lời bài hát sang tiếng Việt**, phiên âm cho dễ hát theo, **tải nhạc và video về máy**. Chạy trên Android 8.0 trở lên.
+Nghe nhạc trong máy và YouTube Music, **dịch lời bài hát sang tiếng Việt**, phiên âm cho dễ hát theo, **tải nhạc và video về máy**. Có bản cho Android 8.0 trở lên và bản cho Windows 10, 11.
 
 <p align="center">
-  <img src="docs/images/trinh-phat.webp" width="30%" alt="Trình phát, kiểu Tối giản" />
-  <img src="docs/images/trinh-phat-femme.webp" width="30%" alt="Trình phát, kiểu Femme" />
-  <img src="docs/images/ytb-trang-chu.webp" width="30%" alt="Trang chủ tab YTB" />
+  <img src="docs/images/pc-trang-chu.webp" width="96%" alt="Lunéa trên Windows, màu Sakura Dream" />
+</p>
+<p align="center">
+  <img src="docs/images/trang-chu.webp" width="31%" alt="Trang chủ trên Android" />
+  <img src="docs/images/yeu-thich.webp" width="31%" alt="Mục Yêu thích, màu Sakura Dream" />
+  <img src="docs/images/yeu-thich-toi.webp" width="31%" alt="Mục Yêu thích, màu Yoru Night" />
 </p>
 
 ## Tải về
 
 <p align="center">
   <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases/latest/download/Lunea.apk"><img src="docs/images/nut-tai-apk.png" width="300" alt="Tải APK Lunéa cho Android" /></a>
+  <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases/latest/download/Lunea-Setup.exe"><img src="docs/images/nut-tai-pc.png" width="300" alt="Tải bản cài Lunéa cho Windows" /></a>
 </p>
 
 <p align="center">
-  Phiên bản hiện tại: <b>v1.4</b> · Android 8.0 trở lên · <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases">Các bản khác</a>
+  Phiên bản hiện tại: <b>v1.5</b> · <a href="https://github.com/GudagudaVTA53/Lunea-Music/releases">Các bản khác</a>
 </p>
 
-Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy có thể hỏi quyền cài app từ nguồn này, bấm Cho phép.
+- **Android:** tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy có thể hỏi quyền cài app từ nguồn này, bấm Cho phép.
+- **Windows:** mở `Lunea-Setup.exe`, chọn nơi cài rồi bấm Cài đặt. Bộ cài chưa có chữ ký số nên Windows có thể hiện bảng xanh, bấm **More info** → **Run anyway**.
 
-## Tính năng
+Có bản mới thì app tự báo.
+
+## Bản Windows
+
+- Lời chạy theo nhạc, có phiên âm và Vietsub. Hỏi AI để lấy lời hoặc dịch lại theo đúng ngữ cảnh của bài.
+- Lấy ảnh bìa, thông tin và lời cho cả thư viện trong một lần.
+- Xếp theo số đĩa, số bài, tên, nghệ sĩ, thời lượng.
+- Xếp bằng AI: nhắn muốn xếp nhạc thế nào, AI chia thành playlist. File nhạc giữ nguyên chỗ.
+- Nghe và tải nhạc, video từ YouTube.
+- Toàn màn hình nhiều kiểu. Chọn mascot, nhân vật bạn tự thêm, hoặc để trống.
+- Màu Sakura Dream và Yoru Night, nền động, mascot kéo đi đâu cũng được.
+- Thu nhỏ xuống khay, có khung phát nhỏ nằm trên cửa sổ khác.
+
+<p align="center">
+  <img src="docs/images/pc-loi.webp" width="48%" alt="Lời bài hát kèm phiên âm và Vietsub" />
+  <img src="docs/images/pc-album.webp" width="48%" alt="Album xếp theo số đĩa và số bài" />
+</p>
+<p align="center">
+  <img src="docs/images/pc-toan-man-hinh.webp" width="48%" alt="Toàn màn hình, kiểu Kính mờ" />
+  <img src="docs/images/pc-toan-man-hinh-kem.webp" width="48%" alt="Toàn màn hình, kiểu Kem" />
+</p>
+
+## Bản Android
+
+<p align="center">
+  <img src="docs/images/trinh-phat.webp" width="30%" alt="Trình phát, kiểu Tối giản" />
+  <img src="docs/images/trinh-phat-femme.webp" width="30%" alt="Trình phát, kiểu Femme" />
+  <img src="docs/images/ytb-trang-chu.webp" width="30%" alt="Trang chủ tab YTB" />
+</p>
 
 ### Dịch lời bài hát
 - **Vietsub:** AI dịch theo ý cả bài, không dịch sát từng chữ. Chưa có khóa AI thì dùng Google Dịch.
@@ -60,6 +93,7 @@ Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy 
 
 ### Nghe nhạc trong máy
 - Tự quét nhạc, xem theo bài hát, album, nghệ sĩ và bộ sưu tập (Anime, Visual Novel, Vocaloid).
+- Bấm trái tim khi đang nghe để lưu vào Yêu thích, gồm cả nhạc trong máy và nhạc YouTube.
 - Tự bỏ nhạc chuông, ghi âm, nhạc trong game. Chọn được thư mục lấy nhạc và ẩn từng bài.
 - Xem danh sách đang chờ và đã nghe, kéo để đổi thứ tự.
 - Phát nền, điều khiển từ thông báo, màn hình khóa và widget.
@@ -105,6 +139,8 @@ Tải xong, mở file trên điện thoại để cài. Lần đầu cài, máy 
 
 ## Ghi chú
 
+- Mã nguồn trong kho này là của bản Android.
+- Tên bài, nghệ sĩ và ảnh bìa trong các ảnh chụp bản Windows, Trang chủ và Yêu thích là dữ liệu mẫu.
 - Phần YouTube (tab YTB) dùng và dựa theo mã nguồn của [Metrolist](https://github.com/MetrolistGroup/Metrolist) và thư viện [InnerTubeX](https://github.com/MetrolistGroup/innertubex) của cùng nhóm, giấy phép GPL-3.0. Chi tiết: [docs/giay-phep/metrolist.md](docs/giay-phep/metrolist.md).
 - Nén MP3 bằng [jump3r](https://github.com/Sciss/jump3r). Font chữ [Be Vietnam Pro](https://github.com/google/fonts/tree/main/ofl/bevietnampro), [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito) và [M PLUS Rounded 1c](https://github.com/google/fonts/tree/main/ofl/mplusrounded1c).
 - Nhân vật Femme thuộc bản quyền của nhà làm game Drunken Goddess Reflux. Xem [nguồn ảnh](docs/nguon-anh.md).

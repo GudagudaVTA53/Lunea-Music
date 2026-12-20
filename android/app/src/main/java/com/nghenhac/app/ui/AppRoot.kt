@@ -81,6 +81,7 @@ import com.nghenhac.app.ui.settings.SourcesScreen
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.platform.LocalContext
 import com.nghenhac.app.appContainer
+import com.nghenhac.app.data.library.PlayedSong
 import com.nghenhac.app.ui.library.ListLook
 import com.nghenhac.app.ui.library.LocalListLook
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -198,8 +199,15 @@ fun AppRoot(
         .collectAsStateWithLifecycle(appearance.player)
     val mascot by remember { appearance.stateFlow().map { it.mascot }.distinctUntilChanged() }
         .collectAsStateWithLifecycle(appearance.mascot)
-    val favoriteNow = playingTrack != null && playingTrack.id in lists.favorites
-    val toggleFavorite = playingTrack?.let { track -> { userLists.toggleFavorite(track.id) } }
+    val favoriteNow = player.currentMediaId in lists.favorites
+    val playingId = player.currentMediaId
+    val toggleFavorite: (() -> Unit)? = when {
+        playingTrack != null -> ({ userLists.toggleFavorite(playingTrack.id) })
+        player.youTubeId != null && playingId != null -> ({
+            userLists.toggleFavorite(PlayedSong(playingId, player.title, player.artist, player.artworkUri, player.hasVideo, player.durationMs))
+        })
+        else -> null
+    }
 
     CompositionLocalProvider(
         LocalListLook provides look,
@@ -227,6 +235,8 @@ fun AppRoot(
                                 onOpen = { nowPlayingOpen = true },
                                 onPlayPause = playerViewModel::togglePlayPause,
                                 onNext = playerViewModel::skipToNext,
+                                favorite = favoriteNow,
+                                onFavorite = toggleFavorite,
                             )
                         }
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f)) {
@@ -311,6 +321,8 @@ fun AppRoot(
                             onOpenAlbum = { openAlbumId = it },
                             lists = lists,
                             userLists = userLists,
+                            onPlayItems = playerViewModel::playItems,
+                            onShuffleItems = playerViewModel::shuffleItems,
                             onOrganize = { organizeOpen = true },
                             filter = {
                                 FilterScreen(
@@ -409,7 +421,7 @@ fun AppRoot(
                         menuTrackId = null
                         libraryViewModel.hide(menuTrack.id)
                     },
-                    favorite = menuTrack.id in lists.favorites,
+                    favorite = menuTrack.id.toString() in lists.favorites,
                     onFavorite = {
                         menuTrackId = null
                         userLists.toggleFavorite(menuTrack.id)
