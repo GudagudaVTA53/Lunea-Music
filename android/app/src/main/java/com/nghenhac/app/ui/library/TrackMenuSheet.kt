@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nghenhac.app.data.library.Track
 import com.nghenhac.app.data.library.folderLabel
+import com.nghenhac.app.data.tags.canEditTags
 
 /** Bảng hiện khi giữ lâu một bài trong Thư viện. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -31,6 +32,8 @@ fun TrackMenuSheet(
     favorite: Boolean,
     onFavorite: () -> Unit,
     onPlaylist: () -> Unit,
+    onEditTags: () -> Unit,
+    onSelect: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
@@ -49,6 +52,10 @@ fun TrackMenuSheet(
             FlowRow(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onFavorite) { Text(if (favorite) "Bỏ yêu thích" else "Yêu thích") }
                 OutlinedButton(onClick = onPlaylist) { Text("Thêm vào playlist") }
+                if (track.canEditTags) {
+                    OutlinedButton(onClick = onEditTags) { Text("Sửa thông tin") }
+                    OutlinedButton(onClick = onSelect) { Text("Chọn nhiều bài") }
+                }
                 OutlinedButton(onClick = onAskAi) { Text("Hỏi AI") }
                 OutlinedButton(onClick = onEditSource) { Text("Bộ nhạc") }
                 TextButton(onClick = onHide) { Text("Ẩn bài này") }

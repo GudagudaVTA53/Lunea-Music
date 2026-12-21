@@ -1,6 +1,6 @@
 # Âm thanh
 
-Cài đặt nằm ở **Cài đặt → Âm thanh**. Bộ chỉnh âm mở được cả từ màn hình Đang phát.
+Cài đặt nằm ở **Cài đặt → Âm thanh**. Equalizer mở được cả từ màn hình Đang phát.
 
 ## Nghe lossless có thật sự lossless không
 - App giải mã FLAC, WAV, và ALAC (tùy máy) không làm mất tiếng.
@@ -12,10 +12,12 @@ Cài đặt nằm ở **Cài đặt → Âm thanh**. Bộ chỉnh âm mở đư�
 ## Các mục
 | Mục | Cần gì | Tác dụng |
 |---|---|---|
-| Bit-perfect qua DAC USB | Android 10+ và DAC USB. Bit-perfect thật cần Android 14+, máy và DAC có hỗ trợ | Gửi thẳng đúng tần số và số bit của bài. Tự tắt bộ chỉnh âm và ReplayGain vì hai thứ này sửa âm thanh. Mặc định tắt. |
-| Xuất float (Hi-Res) | Bật được trên mọi máy, mặc định chỉ bật từ Android 14 | Giữ độ phân giải của bài 24-bit tới bộ trộn, thay vì cắt về 16-bit. |
-| Cân âm lượng (ReplayGain) | File có tag ReplayGain hoặc R128 | Các bài to nhỏ khác nhau nghe đều hơn. Không tăng quá đỉnh để khỏi vỡ tiếng. File không có tag thì giữ nguyên. |
-| Bộ chỉnh âm | Máy có bộ lọc Equalizer của Android | Kiểu có sẵn của máy, chỉnh từng dải, thêm tiếng trầm. |
+| Bit-perfect qua DAC USB | Android 10+ và DAC USB. Bit-perfect thật cần Android 14+, máy và DAC có hỗ trợ | Gửi thẳng đúng tần số và số bit của bài. Tự tắt Equalizer, Panoramic Sound và ReplayGain vì các thứ này sửa âm thanh. Mặc định tắt. |
+| Hi-Res (float output) | Bật được trên mọi máy, mặc định chỉ bật từ Android 14 | Giữ độ phân giải của bài 24-bit tới bộ trộn, thay vì cắt về 16-bit. |
+| ReplayGain | File có tag ReplayGain hoặc R128 | Các bài to nhỏ khác nhau nghe đều hơn. Không tăng quá đỉnh để khỏi vỡ tiếng. File không có tag thì giữ nguyên. |
+| Equalizer | Máy nào cũng dùng được | 10 dải, 9 kiểu có sẵn, thêm tiếng trầm. App tự tính, không dùng bộ lọc của máy. |
+| Panoramic Sound | Hay nhất khi dùng tai nghe | Bật sẵn ở chế độ Auto: tai nghe dùng Panorama, loa hoặc máy yếu dùng Wide. Thiết bị Bluetooth thì đoán theo tên. Tự chọn được Wide, Panorama hoặc 8D Audio, chỉnh được độ rộng. Dùng số đo tai MIT KEMAR. |
+| Tốc độ, Pitch | | Từ 0,5 tới 2 lần, từ -12 tới +12 nửa cung. |
 
 Bit-perfect không chạy được với bài có tần số mà DAC không nhận. Khi đó app tự phát theo cách thường.
 
@@ -23,17 +25,17 @@ Bit-perfect không chạy được với bài có tần số mà DAC không nh�
 Lệnh cho app gửi thẳng tới DAC mà không qua bộ trộn chỉ có từ Android 14. Ở máy cũ hơn, cùng công tắc đó làm được:
 - chọn DAC USB làm nơi phát,
 - gửi đúng tần số của file, dạng float để bài 24-bit không bị cắt,
-- tắt bộ chỉnh âm và ReplayGain.
+- tắt Equalizer và ReplayGain.
 
 Âm thanh vẫn đi qua bộ trộn của Android, nên hệ thống có thể đổi mẫu mà app không biết. Bảng thông tin ghi:
 - **Khớp với file**: app gửi đúng tần số của file và DAC có nhận tần số đó. Không chứng minh được hệ thống không đổi mẫu ở giữa.
-- **Có thể bị hệ thống đổi mẫu**: DAC không báo có nhận tần số của file.
-- **Bị hạ mẫu**: app đang gửi tần số thấp hơn file.
+- **Có thể bị hệ thống resample**: DAC không báo có nhận tần số của file.
+- **Bị resample xuống**: app đang gửi tần số thấp hơn file.
 
 ## Chip định dạng ở màn hình Đang phát
 Ví dụ "FLAC · 24-bit · 96 kHz", "MP3 · 320 kbps · 44,1 kHz". Bấm vào để xem thiết bị đang phát và tần số xuất.
 - Chữ **Bit-perfect** chỉ hiện khi đường xuất đã mở đúng định dạng của bài lossless.
-- "Có thể bị hạ mẫu" là suy ra từ tần số bộ trộn chính mà Android báo, không đo trực tiếp.
+- "Có thể bị resample" là suy ra từ tần số bộ trộn chính mà Android báo, không đo trực tiếp.
 - Bluetooth chỉ ghi "Bluetooth": Android không cho app thường biết đang dùng codec nào.
 
 ## Kỹ thuật (code: `playback/audio/`)

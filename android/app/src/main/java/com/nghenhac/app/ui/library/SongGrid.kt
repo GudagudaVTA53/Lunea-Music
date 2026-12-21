@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ViewList
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
@@ -140,6 +141,10 @@ fun LazyGridScope.songs(
     contentType = { _, _ -> "song" },
 ) { index, track ->
     val isCurrent = currentMediaId == track.id.toString()
+    val selection = LocalSelection.current
+    val picked = selection.on && track.id in selection.ids
+    val onClick = { if (selection.on) selection.toggle(track) else onPlay(index) }
+    val onLongClick = { if (selection.on) selection.toggle(track) else onMenu(track) }
     if (cells.grid) {
         CoverTile(
             uri = track.contentUri,
@@ -147,15 +152,17 @@ fun LazyGridScope.songs(
             subtitle = track.artist,
             size = cells.cover,
             isCurrent = isCurrent,
-            onClick = { onPlay(index) },
-            onLongClick = { onMenu(track) },
+            picked = picked,
+            onClick = onClick,
+            onLongClick = onLongClick,
         )
     } else {
         TrackRow(
             track = track,
             isCurrent = isCurrent,
-            onClick = { onPlay(index) },
-            onLongClick = { onMenu(track) },
+            modifier = if (picked) Modifier.background(MaterialTheme.colorScheme.secondaryContainer) else Modifier,
+            onClick = onClick,
+            onLongClick = onLongClick,
             showArtwork = showArtwork,
             subtitle = subtitle(index, track),
         )
@@ -203,6 +210,7 @@ private fun CoverTile(
     size: Dp,
     onClick: () -> Unit,
     isCurrent: Boolean = false,
+    picked: Boolean = false,
     round: Boolean = false,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -217,6 +225,11 @@ private fun CoverTile(
     ) {
         Box {
             Artwork(uri = uri, title = title, size = size, cornerRadius = if (round) size / 2 else edge)
+            if (picked) {
+                Box(Modifier.size(size).background(colors.primary.copy(alpha = 0.55f), RoundedCornerShape(edge)), Alignment.Center) {
+                    Icon(Icons.Rounded.Check, contentDescription = "Đã chọn", tint = colors.onPrimary)
+                }
+            }
             if (isCurrent) {
                 Box(Modifier.size(size).border(2.dp, colors.primary, RoundedCornerShape(edge)))
                 Icon(

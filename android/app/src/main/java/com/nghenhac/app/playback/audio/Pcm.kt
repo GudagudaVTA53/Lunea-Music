@@ -56,6 +56,32 @@ internal object Pcm {
         }
     }
 
+    fun toFloats(source: ByteBuffer, target: FloatArray, encoding: Int): Int {
+        val input = source.duplicate().order(ByteOrder.LITTLE_ENDIAN)
+        val count = input.remaining() / bytes(encoding)
+        for (i in 0 until count) {
+            target[i] = when (encoding) {
+                C.ENCODING_PCM_16BIT -> input.short / 32768f
+                C.ENCODING_PCM_24BIT -> input.get24() / 8388608f
+                C.ENCODING_PCM_32BIT -> input.int / 2147483648f
+                else -> input.float
+            }
+        }
+        return count
+    }
+
+    fun putFloats(source: FloatArray, count: Int, target: ByteBuffer, encoding: Int) {
+        for (i in 0 until count) {
+            val sample = source[i]
+            when (encoding) {
+                C.ENCODING_PCM_16BIT -> target.putShort((sample * 0x8000).roundToInt().coerceIn(-0x8000, 0x7FFF).toShort())
+                C.ENCODING_PCM_24BIT -> target.put24((sample * 0x800000).roundToInt().coerceIn(-0x800000, 0x7FFFFF))
+                C.ENCODING_PCM_32BIT -> target.putInt((sample * 2147483648.0).toInt())
+                else -> target.putFloat(sample)
+            }
+        }
+    }
+
     private fun ByteBuffer.get24(): Int =
         (get().toInt() and 0xFF) or ((get().toInt() and 0xFF) shl 8) or (get().toInt() shl 16)
 

@@ -30,6 +30,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Favorite
@@ -108,6 +109,7 @@ fun HomeScreen(
     onAllSongs: () -> Unit,
     onAllAlbums: () -> Unit,
     onTrackMenu: (Track) -> Unit,
+    onHistory: () -> Unit,
 ) {
     val time = rememberClock()
     val period = periodOf(time.hour)
@@ -148,6 +150,7 @@ fun HomeScreen(
                     Text("Lunéa", style = MaterialTheme.typography.headlineMedium, color = LocalPaint.current.title)
                 }
                 Spacer(Modifier.weight(1f))
+                IconButton(onClick = onHistory) { Icon(Icons.Rounded.BarChart, contentDescription = "Thống kê nghe nhạc") }
                 IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Cài đặt") }
             }
         }
@@ -162,7 +165,7 @@ fun HomeScreen(
             ) { feels.forEach { (feel, songs) -> FeelCard(feel, songs.size) { onShuffle(songs) } } }
         }
         if (recent.isNotEmpty()) item(contentType = "shelf") {
-            Shelf("Nghe gần đây", recent.take(SHELF), { it.key }) { song ->
+            Shelf("Nghe gần đây", recent.take(SHELF), { it.key }, onHistory) { song ->
                 Cover(song.artwork, song.title, song.artist, onClick = { onRecent(song) })
             }
         }

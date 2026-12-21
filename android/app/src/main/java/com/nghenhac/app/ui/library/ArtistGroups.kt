@@ -26,7 +26,7 @@ private val SEPARATORS = Regex(
 /** Tên một nghệ sĩ nhưng có sẵn dấu ngăn bên trong. */
 private val SINGLE_NAMES = setOf("ac/dc", "tyler, the creator", "earth, wind & fire")
 
-private fun splitArtists(raw: String): List<String> {
+internal fun splitArtists(raw: String): List<String> {
     if (raw.trim().lowercase() in SINGLE_NAMES) return listOf(raw.trim())
     val parts = raw.split(SEPARATORS)
         .map { part ->

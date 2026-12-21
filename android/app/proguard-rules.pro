@@ -12,3 +12,4 @@
 
 # Kuromoji tìm file từ điển theo tên lớp nên không được đổi tên.
 -keepnames class com.atilika.kuromoji.**
+-keep class com.kyant.taglib.** { *; }

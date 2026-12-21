@@ -167,6 +167,10 @@ class LibraryViewModel(
         }
     }
 
+    fun say(text: String) {
+        _message.value = text
+    }
+
     fun messageShown() {
         _message.value = null
     }

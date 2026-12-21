@@ -15,10 +15,16 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
-data class Playlist(val id: String, val name: String, val trackIds: List<Long> = emptyList())
+data class Playlist(
+    val id: String,
+    val name: String,
+    /** Mã bài trong máy hoặc bài YouTube. */
+    val songs: List<String> = emptyList(),
+)
 
 data class Lists(
     val favorites: List<String> = emptyList(),
+    /** Tên và ảnh các bài YouTube có trong Yêu thích hoặc playlist. */
     val online: List<PlayedSong> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
 )
@@ -32,54 +38,71 @@ class UserLists(private val file: File, private val scope: CoroutineScope) {
 
     fun toggleFavorite(trackId: Long) = change { it.copy(favorites = it.favorites.toggled(trackId.toString())) }
 
-    fun toggleFavorite(song: PlayedSong) = change { lists ->
-        val others = lists.online.filter { it.mediaId != song.mediaId }
-        lists.copy(
-            favorites = lists.favorites.toggled(song.mediaId),
-            online = if (song.mediaId in lists.favorites) others else others + song,
-        )
+    fun toggleFavorite(song: PlayedSong) = change { it.copy(favorites = it.favorites.toggled(song.mediaId), online = it.online.with(song)) }
+
+    fun create(name: String, songs: List<String> = emptyList(), online: PlayedSong? = null) = change {
+        it.copy(playlists = it.playlists + Playlist(UUID.randomUUID().toString(), name, songs), online = it.online.with(online))
     }
 
-    fun create(name: String, trackId: Long? = null) = change {
-        it.copy(playlists = it.playlists + Playlist(UUID.randomUUID().toString(), name, listOfNotNull(trackId)))
+    suspend fun current(): Lists {
+        loading.join()
+        return _lists.value
     }
 
-    fun addAll(added: List<Pair<String, List<Long>>>) = change { lists ->
-        val playlists = lists.playlists.toMutableList()
+    fun addAll(added: List<Pair<String, List<String>>>, online: List<PlayedSong> = emptyList()) = change {
+        it.copy(playlists = it.playlists.merged(added), online = it.online + online)
+    }
+
+    fun restore(favorites: List<String>, online: Map<String, PlayedSong>, playlists: List<Pair<String, List<String>>>) = change { old ->
+        val older = favorites.distinct().filter { it !in old.favorites }.asReversed()
+        Lists(older + old.favorites, old.online + online.values, old.playlists.merged(playlists))
+    }
+
+    private fun List<PlayedSong>.with(song: PlayedSong?) = if (song == null) this else filter { it.mediaId != song.mediaId } + song
+
+    private fun Lists.tidy(): Lists {
+        val used = favorites.toHashSet()
+        playlists.forEach { used += it.songs }
+        return copy(online = online.filter { it.mediaId in used }.distinctBy { it.mediaId })
+    }
+
+    private fun List<Playlist>.merged(added: List<Pair<String, List<String>>>): List<Playlist> {
+        val playlists = toMutableList()
         added.forEach { (name, ids) ->
             val at = playlists.indexOfFirst { it.name.equals(name, ignoreCase = true) }
             if (at < 0) playlists += Playlist(UUID.randomUUID().toString(), name, ids)
-            else playlists[at] = playlists[at].copy(trackIds = (playlists[at].trackIds + ids).distinct())
+            else playlists[at] = playlists[at].copy(songs = (playlists[at].songs + ids).distinct())
         }
-        lists.copy(playlists = playlists)
+        return playlists
     }
 
     fun rename(id: String, name: String) = edit(id) { it.copy(name = name) }
 
     fun delete(id: String) = change { lists -> lists.copy(playlists = lists.playlists.filter { it.id != id }) }
 
-    fun toggle(id: String, trackId: Long) = edit(id) { it.copy(trackIds = it.trackIds.toggled(trackId)) }
+    fun toggle(id: String, songs: List<String>, online: PlayedSong? = null) = edit(id, online) { list ->
+        val all = list.songs.containsAll(songs)
+        list.copy(songs = if (all) list.songs - songs.toSet() else (list.songs + songs).distinct())
+    }
 
-    private fun edit(id: String, change: (Playlist) -> Playlist) = change { lists ->
-        lists.copy(playlists = lists.playlists.map { if (it.id == id) change(it) else it })
+    private fun edit(id: String, online: PlayedSong? = null, change: (Playlist) -> Playlist) = change { lists ->
+        lists.copy(playlists = lists.playlists.map { if (it.id == id) change(it) else it }, online = lists.online.with(online))
     }
 
     private fun <T> List<T>.toggled(id: T) = if (id in this) this - id else this + id
 
-    private fun change(edit: (Lists) -> Lists) {
-        scope.launch(Dispatchers.IO) {
-            loading.join()
-            lock.withLock {
-                _lists.value = edit(_lists.value)
-                write(_lists.value)
-            }
+    private fun change(edit: (Lists) -> Lists) = scope.launch(Dispatchers.IO) {
+        loading.join()
+        lock.withLock {
+            _lists.value = edit(_lists.value).tidy()
+            write(_lists.value)
         }
     }
 
     private fun read(): Lists = try {
         val root = JSONObject(file.readText())
         Lists(
-            favorites = root.getJSONArray("favorites").let { list -> List(list.length()) { list.getString(it) } },
+            favorites = root.getJSONArray("favorites").texts(),
             online = root.optJSONArray("online")?.let { list ->
                 List(list.length()) { i ->
                     val song = list.getJSONObject(i)
@@ -96,7 +119,7 @@ class UserLists(private val file: File, private val scope: CoroutineScope) {
             playlists = root.getJSONArray("playlists").let { list ->
                 List(list.length()) { i ->
                     val item = list.getJSONObject(i)
-                    Playlist(item.getString("id"), item.getString("name"), item.getJSONArray("tracks").longs())
+                    Playlist(item.getString("id"), item.getString("name"), item.getJSONArray("tracks").texts())
                 }
             },
         )
@@ -107,7 +130,7 @@ class UserLists(private val file: File, private val scope: CoroutineScope) {
         Lists()
     }
 
-    private fun JSONArray.longs() = List(length()) { getLong(it) }
+    private fun JSONArray.texts() = List(length()) { getString(it) }
 
     private fun write(lists: Lists) {
         val root = JSONObject()
@@ -124,7 +147,7 @@ class UserLists(private val file: File, private val scope: CoroutineScope) {
             .put(
                 "playlists",
                 JSONArray(
-                    lists.playlists.map { JSONObject().put("id", it.id).put("name", it.name).put("tracks", JSONArray(it.trackIds)) },
+                    lists.playlists.map { JSONObject().put("id", it.id).put("name", it.name).put("tracks", JSONArray(it.songs)) },
                 ),
             )
         try {

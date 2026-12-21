@@ -6,8 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,9 +42,7 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,13 +66,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -90,7 +82,6 @@ import com.nghenhac.app.ui.common.rememberArtwork
 import com.nghenhac.app.ui.theme.LocalPaint
 import com.nghenhac.app.ui.theme.SakuraScheme
 import com.nghenhac.app.ui.theme.YoruScheme
-import kotlin.random.Random
 
 internal class PlayerActions(
     val playPause: () -> Unit,
@@ -486,52 +477,31 @@ internal fun FaceControls(look: FaceLook, state: PlayerUiState, actions: PlayerA
 
 @Composable
 internal fun FaceSeek(look: FaceLook, state: PlayerUiState, onSeek: (Long) -> Unit) {
-    var drag by remember(state.currentMediaId) { mutableStateOf<Float?>(null) }
-    val duration = state.durationMs.coerceAtLeast(1L)
-    val at = drag ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
-    val seek by rememberUpdatedState { fraction: Float -> if (state.durationMs > 0) onSeek((fraction.coerceIn(0f, 1f) * state.durationMs).toLong()) }
-    val waves = look.face == PlayerFace.GLASS
-    val heights = remember(state.currentMediaId) {
-        val random = Random(state.currentMediaId.hashCode())
-        FloatArray(160) { 0.22f + 0.78f * random.nextFloat() * (0.6f + 0.4f * kotlin.math.sin(it / 7f)) }
-    }
+    val bars = rememberWave(state.currentMediaId)
+    val growth = rememberWaveGrowth(bars)
     Column(Modifier.fillMaxWidth()) {
-        Canvas(
-            Modifier
-                .fillMaxWidth()
-                .height(if (waves) 48.dp else 32.dp)
-                .semantics {
-                    contentDescription = "Tua"
-                    progressBarRangeInfo = ProgressBarRangeInfo(at, 0f..1f)
-                    setProgress { seek(it); true }
-                }
-                .pointerInput(Unit) { detectTapGestures { seek(it.x / size.width) } }
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { drag = (it.x / size.width).coerceIn(0f, 1f) },
-                        onDragEnd = { drag?.let { f -> seek(f) }; drag = null },
-                        onDragCancel = { drag = null },
-                    ) { change, _ ->
-                        change.consume()
-                        drag = (change.position.x / size.width).coerceIn(0f, 1f)
-                    }
-                },
-        ) {
-            val edge = size.width * at
-            if (waves) {
-                val step = 5.dp.toPx()
-                val wide = 2.5.dp.toPx()
-                val count = (size.width / step).toInt()
-                for (i in 0 until count) {
-                    val x = i * step
-                    val h = size.height * heights[i % heights.size]
-                    drawRoundRect(
-                        if (x <= edge) look.accent else Color.White.copy(alpha = 0.3f),
-                        Offset(x, (size.height - h) / 2), Size(wide, h), CornerRadius(wide / 2),
+        SeekArea(
+            state = state,
+            height = if (LocalPlayerLook.current.wave) 48.dp else 32.dp,
+            onSeek = onSeek,
+            time = { at ->
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                    val now = (at * state.durationMs).toLong()
+                    val rest = look.face == PlayerFace.GLASS || look.face == PlayerFace.DARK
+                    Text(formatDuration(now), style = MaterialTheme.typography.bodySmall, color = look.cardMuted)
+                    Text(
+                        if (rest) "-" + formatDuration((state.durationMs - now).coerceAtLeast(0L)) else formatDuration(state.durationMs),
+                        style = MaterialTheme.typography.bodySmall, color = look.cardMuted,
                     )
                 }
-                return@Canvas
+            },
+        ) { at ->
+            if (bars != null) {
+                val rest = if (look.face == PlayerFace.GLASS) Color.White.copy(alpha = 0.3f) else look.track
+                waveBars(bars, at, growth, Brush.horizontalGradient(look.played, 0f, size.width), rest)
+                return@SeekArea
             }
+            val edge = size.width * at
             val thick = when (look.face) {
                 PlayerFace.RING -> 7.dp
                 PlayerFace.SOFT -> 6.dp
@@ -548,15 +518,6 @@ internal fun FaceSeek(look: FaceLook, state: PlayerUiState, onSeek: (Long) -> Un
             } else {
                 drawCircle(look.played.last(), 7.dp.toPx(), knob)
             }
-        }
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            val now = (at * duration).toLong()
-            val rest = look.face == PlayerFace.GLASS || look.face == PlayerFace.DARK
-            Text(formatDuration(now), style = MaterialTheme.typography.bodySmall, color = look.cardMuted)
-            Text(
-                if (rest) "-" + formatDuration((state.durationMs - now).coerceAtLeast(0L)) else formatDuration(state.durationMs),
-                style = MaterialTheme.typography.bodySmall, color = look.cardMuted,
-            )
         }
     }
 }

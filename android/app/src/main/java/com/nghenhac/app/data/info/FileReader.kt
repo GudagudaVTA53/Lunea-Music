@@ -106,8 +106,8 @@ class FileReader(context: Context) {
         val bitrate = if (track.durationMs > 0 && format?.sampleMimeType != MimeTypes.AUDIO_RAW) track.sizeBytes * 8 / track.durationMs else null
         return listOfNotNull(
             info?.let { "Định dạng" to it.codec + if (it.lossless) " · lossless" else "" },
-            info?.bits?.takeIf { info.lossless }?.let { "Độ sâu" to "$it-bit" },
-            info?.sampleRate?.let { "Tần số" to formatRate(it) },
+            info?.bits?.takeIf { info.lossless }?.let { "Bit depth" to "$it-bit" },
+            info?.sampleRate?.let { "Sample rate" to formatRate(it) },
             (info?.bitrateKbps?.toLong() ?: bitrate)?.takeIf { it > 0 }?.let { "Bitrate" to "$it kbps" },
             format?.channelCount?.takeIf { it > 0 }?.let { "Kênh" to if (it == 1) "Mono" else if (it == 2) "Stereo" else "$it" },
             "Dung lượng" to Formatter.formatShortFileSize(context, track.sizeBytes),

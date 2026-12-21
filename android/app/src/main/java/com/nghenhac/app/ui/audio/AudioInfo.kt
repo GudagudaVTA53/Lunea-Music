@@ -49,7 +49,7 @@ internal fun AudioInfoChip() {
         val mixerRate = remember { mixerRate(context) }
         Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
             Text("Âm thanh", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
-            InfoRow("File", info.codec + if (info.lossless) " · lossless" else " · nén mất tiếng")
+            InfoRow("File", info.codec + if (info.lossless) " · lossless" else " · lossy")
             InfoRow(
                 "Gốc",
                 listOfNotNull(
@@ -62,7 +62,7 @@ internal fun AudioInfoChip() {
                 out.device?.let { InfoRow("Phát ra", it.describe()) }
                 if (ONLY_NEAR_BIT_PERFECT && prefs.bitPerfect && out.device?.isUsb() == true) {
                     InfoRow("Gửi tới DAC", "${formatRate(out.sampleRate)} · ${if (out.bits == 32) "float" else "${out.bits}-bit"}")
-                    InfoRow("Chế độ", "Gần bit-perfect")
+                    InfoRow("Chế độ", "Gần Bit-perfect")
                     Text(nearVerdict(info, out), color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
                     return@let
                 }
@@ -93,8 +93,8 @@ private fun verdict(source: SourceInfo, output: OutputInfo, rate: Int?): String?
         output.exact -> "Bit-perfect".takeIf { source.lossless && source.bits != null && output.bits >= source.bits }
         output.device?.isBluetooth() == true -> "Bluetooth nén lại âm thanh"
         sourceRate == null || rate == null -> null
-        sourceRate > rate -> "Có thể bị hạ mẫu xuống ${formatRate(rate)}"
-        sourceRate < rate -> "Có thể được đổi mẫu lên ${formatRate(rate)}"
+        sourceRate > rate -> "Có thể bị resample xuống ${formatRate(rate)}"
+        sourceRate < rate -> "Có thể được resample lên ${formatRate(rate)}"
         else -> null
     }
 }
@@ -103,9 +103,9 @@ private fun verdict(source: SourceInfo, output: OutputInfo, rate: Int?): String?
 private fun nearVerdict(source: SourceInfo, output: OutputInfo): String {
     val rate = source.sampleRate
     return when {
-        rate != null && output.sampleRate < rate -> "Bị hạ mẫu xuống ${formatRate(output.sampleRate)}"
+        rate != null && output.sampleRate < rate -> "Bị resample xuống ${formatRate(output.sampleRate)}"
         rate == output.sampleRate && output.device?.sampleRates?.contains(rate) == true -> "Khớp với file"
-        else -> "Có thể bị hệ thống đổi mẫu"
+        else -> "Có thể bị hệ thống resample"
     }
 }
 

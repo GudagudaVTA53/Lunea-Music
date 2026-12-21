@@ -1,5 +1,15 @@
 # Lịch sử cập nhật
 
+## v1.6 (22/12/2026)
+- Panoramic Sound cho tai nghe, loa và Bluetooth. Bật sẵn ở chế độ Auto: tai nghe dùng Panorama, loa dùng Wide. Có thêm 8D Audio. Muốn nghe tiếng gốc thì chọn Tắt trong mục Âm thanh.
+- Chỉnh tốc độ phát và Pitch, có Crossfade.
+- Sửa thông tin bài, sửa được nhiều bài một lần.
+- Thống kê nghe, thanh tua dạng sóng âm, duyệt nhạc theo thư mục, tách nghệ sĩ hát chung.
+- Sao lưu và khôi phục, chuyển được giữa Android và Windows. Nhập và xuất playlist M3U.
+- Android: Equalizer 10 dải giống bản Windows, dùng được trên mọi máy.
+- Android: playlist chứa được cả bài YouTube.
+- Windows: phát Gapless giữa các bài.
+
 ## v1.5.1 (20/12/2026)
 - Sửa lỗi Phát ngẫu nhiên chỉ phát một phần danh sách: giờ phát đủ mọi bài, kể cả khi bật trộn bài giữa chừng.
 

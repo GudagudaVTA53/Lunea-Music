@@ -9,6 +9,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.nghenhac.app.data.library.PlayStats
 import com.nghenhac.app.data.library.PlayStatsDao
+import com.nghenhac.app.data.library.PlayLog
+import com.nghenhac.app.data.library.PlayLogDao
 import com.nghenhac.app.data.library.Track
 import com.nghenhac.app.data.library.TrackDao
 import com.nghenhac.app.data.sorting.TrackLabel
@@ -30,9 +32,9 @@ import com.nghenhac.app.data.info.TrackInfo
 @Database(
     entities = [
         Track::class, TrackLabel::class, PlayStats::class, VideoProgress::class, VideoAlbumName::class,
-        SavedLyrics::class, TrackInfo::class, ArtworkOverride::class,
+        SavedLyrics::class, TrackInfo::class, ArtworkOverride::class, PlayLog::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class, InfoConverters::class)
@@ -40,6 +42,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trackDao(): TrackDao
     abstract fun trackLabelDao(): TrackLabelDao
     abstract fun playStatsDao(): PlayStatsDao
+    abstract fun playLogDao(): PlayLogDao
     abstract fun videoDao(): VideoDao
     abstract fun infoDao(): InfoDao
     abstract fun artworkDao(): ArtworkDao
@@ -124,9 +127,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `play_log` (`at` INTEGER NOT NULL, `media_id` TEXT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `artist` TEXT NOT NULL, `artwork` TEXT, `listened_ms` INTEGER NOT NULL, PRIMARY KEY(`at`))"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
     }
 }

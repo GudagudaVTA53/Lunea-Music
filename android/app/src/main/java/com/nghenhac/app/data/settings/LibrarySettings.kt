@@ -23,13 +23,7 @@ class LibrarySettings(context: Context) {
 
     private val prefs: SharedPreferences = context.getSharedPreferences("library_settings", Context.MODE_PRIVATE)
 
-    private val _folders = MutableStateFlow(
-        FolderChoice(
-            include = prefs.getStringSet(KEY_INCLUDE, null).orEmpty().toSet(),
-            exclude = prefs.getStringSet(KEY_EXCLUDE, null).orEmpty().toSet(),
-            skipGames = prefs.getBoolean(KEY_SKIP_GAMES, true),
-        ),
-    )
+    private val _folders = MutableStateFlow(readFolders())
     val folders: StateFlow<FolderChoice> = _folders.asStateFlow()
 
     fun setFolders(choice: FolderChoice) {
@@ -41,9 +35,7 @@ class LibrarySettings(context: Context) {
         _folders.value = choice
     }
 
-    private val _sorts = MutableStateFlow(
-        SortScreen.entries.mapNotNull { s -> prefs.getString(KEY_SORT + s.name, null)?.let { s to it } }.toMap(),
-    )
+    private val _sorts = MutableStateFlow(readSorts())
 
     /** Cách sắp xếp đã chọn của từng màn hình (tên enum). Đọc bằng [choice]. */
     val sorts: StateFlow<Map<SortScreen, String>> = _sorts.asStateFlow()
@@ -53,7 +45,7 @@ class LibrarySettings(context: Context) {
         _sorts.value += screen to value.name
     }
 
-    private val _collapsed = MutableStateFlow(prefs.getStringSet(KEY_COLLAPSED, null).orEmpty().toSet())
+    private val _collapsed = MutableStateFlow(readCollapsed())
 
     /** Các nhóm đang thu gọn ở màn hình Lọc. */
     val collapsedGroups: StateFlow<Set<String>> = _collapsed.asStateFlow()
@@ -63,6 +55,22 @@ class LibrarySettings(context: Context) {
         prefs.edit { putStringSet(KEY_COLLAPSED, new) }
         _collapsed.value = new
     }
+
+    fun reload() {
+        _folders.value = readFolders()
+        _sorts.value = readSorts()
+        _collapsed.value = readCollapsed()
+    }
+
+    private fun readFolders() = FolderChoice(
+        include = prefs.getStringSet(KEY_INCLUDE, null).orEmpty().toSet(),
+        exclude = prefs.getStringSet(KEY_EXCLUDE, null).orEmpty().toSet(),
+        skipGames = prefs.getBoolean(KEY_SKIP_GAMES, true),
+    )
+
+    private fun readSorts() = SortScreen.entries.mapNotNull { s -> prefs.getString(KEY_SORT + s.name, null)?.let { s to it } }.toMap()
+
+    private fun readCollapsed() = prefs.getStringSet(KEY_COLLAPSED, null).orEmpty().toSet()
 
     private companion object {
         const val KEY_COLLAPSED = "filter_collapsed"

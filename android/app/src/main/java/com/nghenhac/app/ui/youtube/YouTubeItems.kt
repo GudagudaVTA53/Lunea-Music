@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -125,6 +126,7 @@ internal fun YouTubeCard(item: YTItem, onClick: () -> Unit) {
 class SongActions(
     val favorite: Boolean,
     val onFavorite: () -> Unit,
+    val onPlaylist: () -> Unit,
     val onRadio: () -> Unit,
     val onNext: () -> Unit,
     val onQueue: () -> Unit,
@@ -174,8 +176,9 @@ internal fun SongMenuSheet(song: SongItem, actions: SongActions, onDismiss: () -
                 }
             }
             entry(if (actions.favorite) Icons.Rounded.HeartBroken else Icons.Rounded.FavoriteBorder, if (actions.favorite) "Bỏ yêu thích" else "Yêu thích", actions.onFavorite)
+            entry(Icons.AutoMirrored.Rounded.PlaylistAdd, "Thêm vào playlist", actions.onPlaylist)
             entry(Icons.AutoMirrored.Rounded.PlaylistPlay, "Phát tiếp theo", actions.onNext)
-            entry(Icons.AutoMirrored.Rounded.PlaylistAdd, "Thêm vào hàng chờ", actions.onQueue)
+            entry(Icons.AutoMirrored.Rounded.QueueMusic, "Thêm vào hàng chờ", actions.onQueue)
             entry(Icons.Rounded.Radio, "Phát các bài giống vậy", actions.onRadio)
             entry(Icons.Rounded.SmartDisplay, "Xem video", actions.onVideo)
             entry(Icons.Rounded.Download, "Tải về", actions.onDownload)

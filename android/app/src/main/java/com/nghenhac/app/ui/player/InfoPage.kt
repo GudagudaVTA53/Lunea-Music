@@ -57,6 +57,7 @@ import com.nghenhac.app.data.info.CoverFound
 import com.nghenhac.app.data.info.InfoField
 import com.nghenhac.app.data.info.InfoLine
 import com.nghenhac.app.ui.common.Artwork
+import com.nghenhac.app.ui.library.LocalEditTags
 
 /** Trang thông tin bài hát, bên phải đĩa. Bấm vào ảnh để đổi ảnh bìa, bấm vào dòng để sửa. */
 @Composable
@@ -85,6 +86,10 @@ internal fun InfoPage(state: PlayerUiState, viewModel: SongViewModel, active: Bo
                 Button(onClick = viewModel::searchInfo, enabled = !search.running) {
                     if (search.running) CircularProgressIndicator(Modifier.padding(end = 8.dp).size(16.dp), strokeWidth = 2.dp)
                     Text(if (search.running) "Đang tìm" else "Tìm thêm thông tin")
+                }
+                val editTags = LocalEditTags.current
+                state.currentMediaId?.toLongOrNull()?.takeIf { it > 0 }?.let { id ->
+                    TextButton(onClick = { editTags(listOf(id)) }) { Text("Sửa trong file nhạc") }
                 }
                 search.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
             }

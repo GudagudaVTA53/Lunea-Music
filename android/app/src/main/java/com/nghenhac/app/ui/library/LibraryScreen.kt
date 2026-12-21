@@ -41,6 +41,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -77,6 +78,7 @@ enum class LibraryTab(val label: String) {
     ARTISTS("Nghệ sĩ"),
     PLAYLISTS("Playlist"),
     FAVORITES("Yêu thích"),
+    FOLDERS("Thư mục"),
     FILTER("Lọc"),
     SOURCES("Bộ sưu tập"),
 }
@@ -109,18 +111,26 @@ fun LibraryScreen(
     userLists: UserLists,
     onPlayItems: (List<MediaItem>, Int) -> Unit,
     onShuffleItems: (List<MediaItem>) -> Unit,
+    onPlaylist: (PlayedSong) -> Unit,
     onOrganize: () -> Unit,
+    onMessage: (String) -> Unit,
     filter: @Composable () -> Unit,
 ) {
     val byId = remember(tracks) { tracks.orEmpty().associateBy { it.id } }
     val online = remember(lists.online) { lists.online.associateBy { onlineKey(it.mediaId) } }
-    val favorites = remember(byId, lists.favorites, online) {
-        lists.favorites.asReversed().mapNotNull { id -> id.toLongOrNull()?.let(byId::get) ?: online[onlineKey(id)]?.toRow() }
-    }
+    val row = { id: String -> id.toLongOrNull()?.let(byId::get) ?: online[onlineKey(id)]?.toRow() }
+    val favorites = remember(byId, lists.favorites, online) { lists.favorites.asReversed().mapNotNull(row) }
+    val mixedId = currentMediaId?.let { id -> if (youTubeId(id) != null) onlineKey(id).toString() else id }
+    val items = { list: List<Track> -> list.map { online[it.id]?.toMediaItem() ?: it.toMediaItem() } }
+    val playMixed = { list: List<Track>, index: Int -> onPlayItems(items(list), index) }
+    val shuffleMixed = { list: List<Track> -> onShuffleItems(items(list)) }
     var onlineMenu by remember { mutableStateOf<PlayedSong?>(null) }
-    val playlists = remember(byId, lists.playlists) { lists.playlists.map { OpenList(it, it.trackIds.mapNotNull(byId::get)) } }
+    val mixedMenu = { track: Track -> online[track.id]?.let { onlineMenu = it } ?: onTrackMenu(track) }
+    val playlists = remember(byId, lists.playlists, online) { lists.playlists.map { OpenList(it, it.songs.mapNotNull(row)) } }
     var openListId by rememberSaveable { mutableStateOf<String?>(null) }
     val openedList = openListId?.let { id -> playlists.firstOrNull { it.playlist.id == id } }
+    var folder by rememberSaveable { mutableStateOf(listOf<String>()) }
+    BackHandler(enabled = !songsOnly && tab == LibraryTab.FOLDERS && folder.isNotEmpty()) { folder = folder.dropLast(1) }
     BackHandler(enabled = openedList != null) { openListId = null }
     var query by rememberSaveable { mutableStateOf("") }
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -151,13 +161,22 @@ fun LibraryScreen(
     onlineMenu?.let { song ->
         ModalBottomSheet(onDismissRequest = { onlineMenu = null }) {
             Text(song.title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
-            TextButton(
-                onClick = {
+            Column(Modifier.padding(start = 12.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
+                TextButton(onClick = {
                     userLists.toggleFavorite(song)
                     onlineMenu = null
-                },
-                modifier = Modifier.padding(start = 12.dp).navigationBarsPadding().padding(bottom = 16.dp),
-            ) { Text("Bỏ yêu thích") }
+                }) { Text(if (song.mediaId in lists.favorites) "Bỏ yêu thích" else "Yêu thích") }
+                TextButton(onClick = {
+                    onlineMenu = null
+                    onPlaylist(song)
+                }) { Text("Thêm vào playlist") }
+                openedList?.let { opened ->
+                    TextButton(onClick = {
+                        userLists.toggle(opened.playlist.id, listOf(song.mediaId))
+                        onlineMenu = null
+                    }) { Text("Bỏ khỏi playlist này") }
+                }
+            }
         }
     }
 
@@ -197,12 +216,12 @@ fun LibraryScreen(
             subtitle = "Playlist",
             tracks = openedList.tracks,
             roundArtwork = false,
-            currentMediaId = currentMediaId,
+            currentMediaId = mixedId,
             contentPadding = contentPadding,
             onBack = { openListId = null },
-            onPlay = onPlay,
-            onShuffle = onShuffle,
-            onTrackMenu = onTrackMenu,
+            onPlay = playMixed,
+            onShuffle = shuffleMixed,
+            onTrackMenu = mixedMenu,
             showTrackArtwork = true,
             sortScreen = SortScreen.PLAYLIST_PAGE,
             sort = sort,
@@ -210,6 +229,9 @@ fun LibraryScreen(
             action = {
                 PlaylistActions(
                     openedList.playlist,
+                    openedList.tracks,
+                    online,
+                    onMessage = onMessage,
                     onRename = { userLists.rename(openedList.playlist.id, it) },
                     onDelete = {
                         userLists.delete(openedList.playlist.id)
@@ -298,20 +320,22 @@ fun LibraryScreen(
                         !songsOnly && tab == LibraryTab.FAVORITES -> if (favorites.isEmpty()) {
                             Centered { Text("Chưa có bài nào") }
                         } else {
-                            val items = { list: List<Track> -> list.map { online[it.id]?.toMediaItem() ?: it.toMediaItem() } }
                             Favorites(
                                 tracks = favorites,
                                 sort = sort,
-                                currentMediaId = currentMediaId?.let { id -> if (youTubeId(id) != null) onlineKey(id).toString() else id },
-                                onPlay = { list, index -> onPlayItems(items(list), index) },
-                                onShuffle = { onShuffleItems(items(it)) },
-                                onTrackMenu = { track -> online[track.id]?.let { onlineMenu = it } ?: onTrackMenu(track) },
+                                currentMediaId = mixedId,
+                                onPlay = playMixed,
+                                onShuffle = shuffleMixed,
+                                onTrackMenu = mixedMenu,
                             )
                         }
                         tracks.isEmpty() -> Centered { EmptyLibrary(isScanning, onRescan) }
                         songsOnly -> SongList(songs, sort, currentMediaId, onPlay, onShuffle, onTrackMenu)
                         tab == LibraryTab.FILTER -> filter()
-                        tab == LibraryTab.PLAYLISTS -> PlaylistGrid(playlists, { userLists.create(it) }, onOrganize) { openListId = it.playlist.id }
+                        tab == LibraryTab.PLAYLISTS -> PlaylistGrid(playlists, { userLists.create(it) }, onOrganize, onMessage) { openListId = it.playlist.id }
+                        tab == LibraryTab.FOLDERS -> key(folder) {
+                            FolderPage(tracks, folder, { folder = it }, currentMediaId, onPlay, onShuffle, onTrackMenu)
+                        }
                         tab == LibraryTab.ALBUMS -> SongGrid { cells ->
                             wide { GroupHeader("${albums.size} album", SortScreen.ALBUMS, sort) }
                             groups(

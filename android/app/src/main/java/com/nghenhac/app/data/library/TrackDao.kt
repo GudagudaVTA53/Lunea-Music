@@ -14,6 +14,9 @@ interface TrackDao {
     @Query("SELECT * FROM tracks")
     suspend fun getAll(): List<Track>
 
+    @Query("SELECT * FROM tracks WHERE id = :id")
+    suspend fun get(id: Long): Track?
+
     @Upsert
     suspend fun upsertAll(tracks: List<Track>)
 

@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.activity.compose.LocalActivity
@@ -146,9 +147,6 @@ fun NowPlayingScreen(
     }
 
     val colors = MaterialTheme.colorScheme
-    var dragFraction by remember { mutableStateOf<Float?>(null) }
-    val duration = state.durationMs.coerceAtLeast(1L)
-    val fraction = dragFraction ?: (state.positionMs.toFloat() / duration).coerceIn(0f, 1f)
 
     PlayerBackdrop(state.artworkUri, look.background)
     Column(
@@ -212,19 +210,7 @@ fun NowPlayingScreen(
 
         AudioInfoChip()
         Spacer(Modifier.height(4.dp))
-        Slider(
-            value = fraction,
-            onValueChange = { dragFraction = it },
-            onValueChangeFinished = {
-                dragFraction?.let { onSeek((it * duration).toLong()) }
-                dragFraction = null
-            },
-            enabled = state.durationMs > 0,
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatDuration((fraction * duration).toLong()), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            Text(formatDuration(state.durationMs), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-        }
+        PlainSeek(state, onSeek)
 
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
@@ -263,6 +249,38 @@ fun NowPlayingScreen(
     }
 }
 
+@Composable
+internal fun PlainSeek(state: PlayerUiState, onSeek: (Long) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val times: @Composable (Float) -> Unit = { at ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatDuration((at * state.durationMs).toLong()), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(formatDuration(state.durationMs), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+    }
+    val bars = rememberWave(state.currentMediaId)
+    val growth = rememberWaveGrowth(bars)
+    if (bars != null) {
+        SeekArea(state, 48.dp, onSeek, times) { at ->
+            waveBars(bars, at, growth, SolidColor(colors.primary), colors.onSurfaceVariant.copy(alpha = 0.35f))
+        }
+        return
+    }
+    var drag by remember(state.currentMediaId) { mutableStateOf<Float?>(null) }
+    val at = drag ?: state.fraction
+    Slider(
+        value = at,
+        onValueChange = { drag = it },
+        onValueChangeFinished = {
+            drag?.let { onSeek((it * state.durationMs).toLong()) }
+            drag = null
+        },
+        enabled = state.durationMs > 0,
+        modifier = Modifier.height(48.dp),
+    )
+    times(at)
+}
+
 /** Vuốt đĩa sang phải ra Lời, vuốt thêm lần nữa ra hàng chờ, sang trái ra Thông tin. */
 private enum class PlayerPage { QUEUE, LYRICS, DISC, INFO }
 
@@ -286,7 +304,7 @@ private fun TopBar(
         IconButton(onClick = { onPage(if (queueOpen) PlayerPage.DISC else PlayerPage.QUEUE) }) {
             Icon(Icons.AutoMirrored.Rounded.QueueMusic, contentDescription = "Danh sách chờ")
         }
-        IconButton(onClick = onEqualizer) { Icon(Icons.Rounded.Tune, contentDescription = "Bộ chỉnh âm") }
+        IconButton(onClick = onEqualizer) { Icon(Icons.Rounded.Tune, contentDescription = "Âm thanh") }
         if (state.youTubeId != null) {
             DownloadButton(DownloadRequest(state.youTubeId, state.title, state.artist, state.artworkUri))
             TextButton(onClick = onVideo) { Text("Video") }

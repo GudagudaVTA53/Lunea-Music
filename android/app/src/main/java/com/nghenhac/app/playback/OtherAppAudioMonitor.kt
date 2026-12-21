@@ -15,12 +15,12 @@ import android.os.Looper
  * âm thanh dạng media/game đang chạy rồi trừ đi luồng của chính app.
  * Đây là cách ước lượng: tiếng thông báo và nhạc chuông không bị tính.
  *
- * @param isOwnPlayerActive hỏi xem trình phát của app có đang phát hay không.
+ * @param ownStreams số luồng app đang tự phát, lúc chuyển bài chồng nhau là hai.
  * @param onOthersPlayingChanged gọi khi trạng thái "app khác đang phát" thay đổi.
  */
 class OtherAppAudioMonitor(
     context: Context,
-    private val isOwnPlayerActive: () -> Boolean,
+    private val ownStreams: () -> Int,
     private val onOthersPlayingChanged: (Boolean) -> Unit,
 ) {
     private val audioManager = context.applicationContext.getSystemService(AudioManager::class.java)
@@ -55,8 +55,7 @@ class OtherAppAudioMonitor(
 
     private fun evaluate(configs: List<AudioPlaybackConfiguration>) {
         val mediaLike = configs.count { it.audioAttributes.usage in COUNTED_USAGES }
-        val own = if (isOwnPlayerActive()) 1 else 0
-        setOthersPlaying(mediaLike - own > 0)
+        setOthersPlaying(mediaLike - ownStreams() > 0)
     }
 
     private fun setOthersPlaying(value: Boolean) {

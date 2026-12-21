@@ -77,11 +77,12 @@ class ArtworkStore(context: Context, private val dao: ArtworkDao, private val ne
     }
 
     /** Ảnh chọn từ máy. */
-    suspend fun useDevice(uri: String, image: Uri) {
-        val bytes = withContext(Dispatchers.IO) {
-            appContext.contentResolver.openInputStream(image)?.use { it.readBytes() }
-        } ?: throw IOException("no image")
-        use(listOf(uri), bytes, "Ảnh trong máy", picked = true)
+    suspend fun useDevice(uri: String, image: Uri) = store(listOf(uri), jpegOf(image), ON_DEVICE, picked = true)
+
+    suspend fun useJpeg(uris: List<String>, jpeg: ByteArray) = store(uris, jpeg, ON_DEVICE, picked = true)
+
+    suspend fun jpegOf(image: Uri): ByteArray = withContext(Dispatchers.IO) {
+        jpegOf(appContext.contentResolver.openInputStream(image)?.use { it.readBytes() } ?: throw IOException("no image"))
     }
 
     /** Bỏ ảnh, hiện hình mặc định. */
@@ -98,13 +99,19 @@ class ArtworkStore(context: Context, private val dao: ArtworkDao, private val ne
         }
     }
 
-    private suspend fun use(uris: List<String>, bytes: ByteArray, source: String, picked: Boolean) = withContext(Dispatchers.IO) {
+    private suspend fun use(uris: List<String>, bytes: ByteArray, source: String, picked: Boolean) =
+        store(uris, withContext(Dispatchers.IO) { jpegOf(bytes) }, source, picked)
+
+    private fun jpegOf(bytes: ByteArray): ByteArray {
         val bitmap = ArtworkLoader.decodeSampled(bytes, MAX_PX / 2) ?: throw IOException("bad image")
         val scale = MAX_PX.toFloat() / maxOf(bitmap.width, bitmap.height)
         val small = if (scale >= 1f) bitmap else Bitmap.createScaledBitmap(
             bitmap, (bitmap.width * scale).toInt().coerceAtLeast(1), (bitmap.height * scale).toInt().coerceAtLeast(1), true,
         )
-        val jpeg = ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+        return ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+    }
+
+    private suspend fun store(uris: List<String>, jpeg: ByteArray, source: String, picked: Boolean) = withContext(Dispatchers.IO) {
         // Tên file theo nội dung: cả album dùng chung một ảnh thì chỉ lưu một bản.
         val name = MessageDigest.getInstance("SHA-256").digest(jpeg).take(16).joinToString("") { "%02x".format(it) }
         val file = File(folder, "$name.jpg")
@@ -136,6 +143,7 @@ class ArtworkStore(context: Context, private val dao: ArtworkDao, private val ne
     }
 
     private companion object {
+        const val ON_DEVICE = "Ảnh trong máy"
         const val MAX_PX = 1200
         const val PREVIEW_PX = 256
     }

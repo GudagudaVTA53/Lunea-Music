@@ -44,12 +44,12 @@ internal fun AudioSettingsRows(onOpenEqualizer: () -> Unit) {
         onChange = { on -> settings.update { it.copy(bitPerfect = on, eqOn = it.eqOn && !on) } },
     )
     SwitchRow(
-        title = "Xuất float (Hi-Res)",
+        title = "Hi-Res (float output)",
         checked = prefs.floatActive,
         enabled = !prefs.bitPerfect,
         onChange = { on -> settings.update { it.copy(floatOutput = on) } },
     )
-    Text("Cân âm lượng (ReplayGain)", modifier = Modifier.padding(top = 8.dp))
+    Text("ReplayGain", modifier = Modifier.padding(top = 8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ReplayGainMode.entries.forEach { mode ->
             FilterChip(
@@ -61,9 +61,10 @@ internal fun AudioSettingsRows(onOpenEqualizer: () -> Unit) {
         }
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Bộ chỉnh âm", modifier = Modifier.weight(1f))
+        Text("Equalizer", modifier = Modifier.weight(1f))
         OutlinedButton(onClick = onOpenEqualizer) { Text("Mở") }
     }
+    SoundControls()
 }
 
 @Composable
@@ -79,8 +80,8 @@ internal fun SwitchRow(title: String, checked: Boolean, enabled: Boolean = true,
 internal fun ConfirmEqDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bật EQ sẽ tắt bit-perfect") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Bật EQ") } },
+        title = { Text("Bật Equalizer sẽ tắt Bit-perfect") },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Bật Equalizer") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Hủy") } },
     )
 }

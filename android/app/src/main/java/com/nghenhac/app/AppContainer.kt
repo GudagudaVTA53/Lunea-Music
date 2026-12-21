@@ -4,10 +4,14 @@ import android.content.Context
 import com.nghenhac.app.data.ai.AiRepository
 import com.nghenhac.app.data.ai.AiHub
 import com.nghenhac.app.data.artwork.ArtworkLoader
+import com.nghenhac.app.data.backup.Backup
+import com.nghenhac.app.data.backup.PlaylistFiles
 import com.nghenhac.app.data.db.AppDatabase
 import com.nghenhac.app.data.library.BuiltinMusic
 import com.nghenhac.app.data.library.LibraryRepository
 import com.nghenhac.app.data.library.PlayHistory
+import com.nghenhac.app.data.library.Waves
+import com.nghenhac.app.data.tags.TagEditor
 import com.nghenhac.app.data.ai.AiOrganizer
 import com.nghenhac.app.playback.BlockedSongs
 import com.nghenhac.app.data.library.UserLists
@@ -21,6 +25,7 @@ import com.nghenhac.app.data.sorting.SortingRepository
 import com.nghenhac.app.data.update.UpdateChecker
 import com.nghenhac.app.data.video.VideoRepository
 import com.nghenhac.app.playback.audio.AudioState
+import com.nghenhac.app.playback.audio.AutoSpatial
 import com.nghenhac.app.playback.audio.MusicMeter
 import com.nghenhac.app.data.youtube.YouTubeAccount
 import com.nghenhac.app.data.youtube.YouTubeLyricsStore
@@ -74,6 +79,8 @@ class AppContainer(context: Context) {
     /** Định dạng bài và đường xuất đang dùng, trình phát ghi, màn hình đọc. */
     val audioState = AudioState()
 
+    val autoSpatial: AutoSpatial by lazy { AutoSpatial(appContext, audioState, appScope) }
+
     /** Độ mạnh của nhạc đang phát, để Femme nhảy theo. */
     val musicMeter = MusicMeter()
 
@@ -126,13 +133,32 @@ class AppContainer(context: Context) {
         )
     }
 
+    val tagEditor: TagEditor by lazy {
+        TagEditor(
+            appContext, libraryRepository, database.trackDao(), database.trackLabelDao(), database.infoDao(), lyricsRepository, artworkStore,
+        )
+    }
+
     val playHistory: PlayHistory by lazy { PlayHistory(File(appContext.filesDir, "da-nghe.json"), appScope) }
+
+    val waves: Waves by lazy { Waves(appContext, database.trackDao()) }
 
     val aiOrganizer: AiOrganizer by lazy { AiOrganizer(aiHub, userLists, appScope) }
 
     val blockedSongs = BlockedSongs()
 
     val userLists: UserLists by lazy { UserLists(File(appContext.filesDir, "playlist.json"), appScope) }
+
+    val playlistFiles: PlaylistFiles by lazy { PlaylistFiles(appContext, database.trackDao(), userLists) }
+
+    val backup: Backup by lazy {
+        Backup(appContext, database, userLists, playHistory, artworkStore) {
+            audioSettings.reload()
+            librarySettings.reload()
+            lyricsSettings.reload()
+            sourceSettings.reload()
+        }
+    }
 
     val sortingRepository: SortingRepository by lazy {
         SortingRepository(

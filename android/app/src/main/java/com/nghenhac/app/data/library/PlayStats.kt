@@ -22,6 +22,9 @@ interface PlayStatsDao {
     @Query("SELECT * FROM play_stats")
     fun observeAll(): Flow<List<PlayStats>>
 
+    @Query("SELECT * FROM play_stats")
+    suspend fun getAll(): List<PlayStats>
+
     @Query("SELECT * FROM play_stats WHERE track_id = :trackId")
     suspend fun get(trackId: Long): PlayStats?
 

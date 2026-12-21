@@ -95,6 +95,7 @@ fun YouTubeScreen(
     onPlay: (List<SongItem>, Int) -> Unit,
     onPlayRadio: (SongItem) -> Unit,
     onQueue: (SongItem, Boolean) -> Unit,
+    onPlaylist: (PlayedSong) -> Unit,
     viewModel: YouTubeViewModel = viewModel(factory = YouTubeViewModel.Factory),
 ) {
     val stack by viewModel.stack.collectAsStateWithLifecycle()
@@ -177,16 +178,14 @@ fun YouTubeScreen(
     val userLists = context.appContainer.userLists
     val lists by userLists.lists.collectAsStateWithLifecycle()
     menuSong?.let { song ->
+        val saved = PlayedSong(youTubeMediaId(song.id), song.title, song.artists.names(), song.thumbnail?.thumbnailAt(544), song.isVideo, (song.durationSeconds ?: 0) * 1_000L)
         SongMenuSheet(
             song = song,
             onDismiss = { menuSong = null },
             actions = SongActions(
                 favorite = youTubeMediaId(song.id) in lists.favorites,
-                onFavorite = {
-                    userLists.toggleFavorite(
-                        PlayedSong(youTubeMediaId(song.id), song.title, song.artists.names(), song.thumbnail?.thumbnailAt(544), song.isVideo, (song.durationSeconds ?: 0) * 1_000L),
-                    )
-                },
+                onFavorite = { userLists.toggleFavorite(saved) },
+                onPlaylist = { onPlaylist(saved) },
                 onRadio = { onPlayRadio(song) },
                 onNext = { onQueue(song, true) },
                 onQueue = { onQueue(song, false) },

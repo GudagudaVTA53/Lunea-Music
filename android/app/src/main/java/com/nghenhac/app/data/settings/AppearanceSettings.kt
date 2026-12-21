@@ -61,6 +61,7 @@ data class PlayerLook(
     val background: PlayerBackground = PlayerBackground.THEME,
     val mini: MiniPlayerStyle = MiniPlayerStyle.CARD,
     val face: PlayerFace = PlayerFace.PLAIN,
+    val wave: Boolean = true,
 )
 
 data class AppearanceState(
@@ -154,12 +155,14 @@ class AppearanceSettings(context: Context) {
             background = enumOrDefault(prefs.getString(KEY_PLAYER_BACKGROUND, null), PlayerBackground.THEME),
             mini = enumOrDefault(prefs.getString(KEY_MINI_PLAYER, null), MiniPlayerStyle.CARD),
             face = enumOrDefault(prefs.getString(KEY_PLAYER_FACE, null), PlayerFace.PLAIN),
+            wave = prefs.getBoolean(KEY_SEEK_WAVE, true),
         )
         set(value) = prefs.edit {
             putString(KEY_COVER_SHAPE, value.cover.name)
             putString(KEY_PLAYER_BACKGROUND, value.background.name)
             putString(KEY_MINI_PLAYER, value.mini.name)
             putString(KEY_PLAYER_FACE, value.face.name)
+            putBoolean(KEY_SEEK_WAVE, value.wave)
         }
 
     val femmeAnimations: Map<String, String>
@@ -202,6 +205,7 @@ class AppearanceSettings(context: Context) {
         const val KEY_PLAYER_BACKGROUND = "player_background"
         const val KEY_MINI_PLAYER = "mini_player"
         const val KEY_PLAYER_FACE = "player_face"
+        const val KEY_SEEK_WAVE = "seek_wave"
         const val KEY_MASCOT = "mascot"
         const val KEY_STAGE_FEMME = "stage_femme"
         const val KEY_LOOK_VERSION = "look_version"

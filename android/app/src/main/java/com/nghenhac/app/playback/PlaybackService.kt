@@ -15,7 +15,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
@@ -28,15 +30,20 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.nghenhac.app.appContainer
 import com.nghenhac.app.data.artwork.ArtworkLoader
+import com.nghenhac.app.data.library.PlayLog
 import com.nghenhac.app.data.library.PlayedSong
 import com.nghenhac.app.data.library.Track
+import com.nghenhac.app.data.settings.AudioPrefs
 import com.nghenhac.app.data.settings.AudioSettings
 import com.nghenhac.app.data.settings.OtherAppAudioMode
 import com.nghenhac.app.data.settings.PlaybackSettings
 import com.nghenhac.app.playback.audio.AppAudioOutputProvider
-import com.nghenhac.app.playback.audio.EqEngine
+import com.nghenhac.app.playback.audio.Ears
 import com.nghenhac.app.playback.audio.GainAudioSink
 import com.nghenhac.app.playback.audio.ONLY_NEAR_BIT_PERFECT
+import com.nghenhac.app.playback.audio.OrbitClock
+import com.nghenhac.app.playback.audio.SpatialEffect
+import com.nghenhac.app.playback.audio.ToneEffect
 import com.nghenhac.app.playback.audio.isUsb
 import com.nghenhac.app.playback.audio.toSourceInfo
 import com.nghenhac.app.playback.audio.usbDac
@@ -46,12 +53,14 @@ import com.nghenhac.app.widget.WidgetState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import android.net.Uri
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Service phát nhạc nền. Media3 tự lo:
@@ -67,10 +76,15 @@ import java.io.File
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
-    private lateinit var player: ExoPlayer
+    private lateinit var deck: Deck
+    private val player: ExoPlayer get() = deck.player
+    private lateinit var crossfade: Crossfade
+    private var audioSession = C.AUDIO_SESSION_ID_UNSET
+    private var baseVolume = 1f
     private lateinit var settings: PlaybackSettings
     private lateinit var audioSettings: AudioSettings
-    private val eqEngine = EqEngine()
+    private val ears by lazy { Ears(assets.open("ears.bin").use { it.readBytes() }) }
+    private val builder = Dispatchers.Default.limitedParallelism(1).asExecutor()
     private lateinit var callMonitor: CallMonitor
     private lateinit var otherAppMonitor: OtherAppAudioMonitor
 
@@ -91,7 +105,16 @@ class PlaybackService : MediaSessionService() {
         settings = appContainer.playbackSettings
 
         audioSettings = appContainer.audioSettings
-        player = createPlayer()
+        audioSession = getSystemService(AudioManager::class.java)?.generateAudioSessionId()?.takeIf { it > 0 } ?: C.AUDIO_SESSION_ID_UNSET
+        deck = createDeck()
+        crossfade = Crossfade(
+            scope = serviceScope,
+            seconds = { audioSettings.prefs.value.crossfadeActive },
+            current = { deck },
+            create = { createDeck(standby = true) },
+            swap = ::fadeTo,
+            volumeChanged = ::applyVolume,
+        )
 
         mediaSession = MediaSession.Builder(this, player)
             .setCallback(SessionCallback())
@@ -103,9 +126,10 @@ class PlaybackService : MediaSessionService() {
 
         otherAppMonitor = OtherAppAudioMonitor(
             context = this,
-            isOwnPlayerActive = { player.isPlaying },
+            ownStreams = { listOfNotNull(player, crossfade.tailPlayer).count { it.isPlaying } },
             onOthersPlayingChanged = { othersPlaying ->
-                player.volume = if (othersPlaying) LOWERED_VOLUME else 1f
+                baseVolume = if (othersPlaying) LOWERED_VOLUME else 1f
+                applyVolume()
             },
         )
         applyOtherAppAudioMode()
@@ -126,7 +150,7 @@ class PlaybackService : MediaSessionService() {
                 val rebuild = prefs.bitPerfect != applied.bitPerfect || prefs.floatActive != applied.floatActive
                 applied = prefs
                 if (rebuild) replacePlayer()
-                eqEngine.apply(player.audioSessionId, prefs)
+                listOfNotNull(player, crossfade.tailPlayer).forEach { it.playbackParameters = prefs.playbackParameters }
             }
             .launchIn(serviceScope)
         getSystemService(AudioManager::class.java)?.registerAudioDeviceCallback(usbCallback, mainHandler)
@@ -142,9 +166,34 @@ class PlaybackService : MediaSessionService() {
             .launchIn(serviceScope)
     }
 
-    private fun createPlayer(): ExoPlayer {
+    private val AudioPrefs.playbackParameters get() = PlaybackParameters(speedActive, pitchActive)
+
+    private fun applyVolume() {
+        player.volume = baseVolume * crossfade.fadeIn
+        crossfade.tailPlayer?.volume = baseVolume * crossfade.fadeOut
+    }
+
+    private fun fadeTo(new: Deck) {
+        val old = player
+        old.removeListener(playerListener)
+        old.setAudioAttributes(MUSIC_ATTRIBUTES, false)
+        deck = new
+        applyVolume()
+        new.player.playbackParameters = audioSettings.prefs.value.playbackParameters
+        new.player.addListener(playerListener)
+        new.player.play()
+        mediaSession?.player = new.player
+        playerListener.onTracksChanged(new.player.currentTracks)
+        playerListener.onIsPlayingChanged(new.player.isPlaying)
+        updateWidget()
+    }
+
+    private fun createDeck(standby: Boolean = false): Deck {
+        val clock = OrbitClock()
+        val live = AtomicBoolean(true)
         val prefs = audioSettings.prefs.value
         val state = appContainer.audioState
+        val auto = appContainer.autoSpatial
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
@@ -161,9 +210,16 @@ class PlaybackService : MediaSessionService() {
                     .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
                     .setAudioOutputProvider(outputs)
                     .build()
-                return GainAudioSink(sink, appContainer.musicMeter) { audioSettings.prefs.value.replayGainActive }
+                return GainAudioSink(
+                    sink = sink,
+                    meter = { appContainer.musicMeter.takeIf { live.get() } },
+                    mode = { audioSettings.prefs.value.replayGainActive },
+                    tone = ToneEffect { audioSettings.prefs.value },
+                    spatial = SpatialEffect(clock, { ears }, builder, { audioSettings.prefs.value }, { auto.mode.value }),
+                    untouched = { prefs.bitPerfect },
+                )
             }
-        }.setEnableAudioFloatOutput(prefs.floatActive)
+        }.setEnableAudioFloatOutput(prefs.floatActive).setEnableAudioOutputPlaybackParameters(prefs.floatActive)
 
         val new = ExoPlayer.Builder(this, renderers)
             // Chế độ "tạm dừng khi app khác phát" mới giữ audio focus.
@@ -173,17 +229,43 @@ class PlaybackService : MediaSessionService() {
             .setMediaSourceFactory(DefaultMediaSourceFactory(AppDataSourceFactory(this) { appContainer.youTubeStreams }))
             .build()
         if (prefs.bitPerfect && ONLY_NEAR_BIT_PERFECT) new.setPreferredAudioDevice(usbDac(this))
-        new.addListener(playerListener)
+        if (audioSession != C.AUDIO_SESSION_ID_UNSET) new.audioSessionId = audioSession
+        new.playbackParameters = prefs.playbackParameters
+        if (!standby) new.addListener(playerListener)
         new.addListener(FullShuffle(new))
         new.addListener(
-            PlayCounter(new, serviceScope) { mediaId ->
+            PlayCounter(new, serviceScope, onListened = logger(new)) { mediaId ->
                 val trackId = mediaId.toLongOrNull() ?: return@PlayCounter
                 serviceScope.launch { appContainer.libraryRepository.addPlay(trackId) }
             },
         )
         // Danh sách Đã nghe: bấm qua bài khác ngay thì không ghi.
         new.addListener(PlayCounter(new, serviceScope, HISTORY_MS) { id -> new.currentMediaItem?.takeIf { it.mediaId == id }?.let(::remember) })
-        return new
+        return Deck(new, clock, live::set)
+    }
+
+    private fun logger(player: Player): (Long, Long) -> Unit {
+        val dao = appContainer.database.playLogDao()
+        var logged = 0L
+        return log@{ at, listenedMs ->
+            if (at == logged) {
+                serviceScope.launch { dao.listened(at, listenedMs) }
+                return@log
+            }
+            val item = player.currentMediaItem ?: return@log
+            val youTube = youTubeId(item.mediaId) != null
+            if (!youTube && item.mediaId.toLongOrNull() == null) return@log
+            logged = at
+            val entry = PlayLog(
+                at = at,
+                mediaId = item.mediaId,
+                title = item.mediaMetadata.title?.toString().orEmpty(),
+                artist = item.mediaMetadata.artist?.toString().orEmpty(),
+                artwork = if (youTube) item.mediaMetadata.artworkUri?.toString() else null,
+                listenedMs = listenedMs,
+            )
+            serviceScope.launch { dao.upsert(listOf(entry)) }
+        }
     }
 
     private fun remember(item: MediaItem) {
@@ -202,8 +284,10 @@ class PlaybackService : MediaSessionService() {
 
     /** Tạo lại trình phát với cài đặt âm thanh mới, giữ nguyên hàng chờ và chỗ đang phát. */
     private fun replacePlayer() {
+        crossfade.release()
         val old = player
-        val new = createPlayer()
+        val fresh = createDeck()
+        val new = fresh.player
         old.removeListener(playerListener)
         new.volume = old.volume
         new.repeatMode = old.repeatMode
@@ -217,8 +301,8 @@ class PlaybackService : MediaSessionService() {
         }
         val play = old.playWhenReady
         val prepared = old.playbackState != Player.STATE_IDLE
-        eqEngine.release()
-        player = new
+        deck = fresh
+        applyVolume()
         mediaSession?.player = new
         old.pause() // để bộ đếm lượt nghe của trình phát cũ dừng lại
         old.release() // nhả DAC trước khi trình phát mới mở
@@ -285,6 +369,7 @@ class PlaybackService : MediaSessionService() {
         pausedByCall = false
         mainHandler.removeCallbacks(resumeAfterCall)
         // Còn ai đó đang kết nối thì service chưa tắt ngay, nên phải tự dừng và xóa hàng chờ trước.
+        crossfade.release()
         player.pause()
         player.stop()
         player.clearMediaItems()
@@ -298,8 +383,8 @@ class PlaybackService : MediaSessionService() {
         serviceScope.cancel()
         callMonitor.stop()
         otherAppMonitor.stop()
+        crossfade.release()
         getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(usbCallback)
-        eqEngine.release()
         appContainer.audioState.setSource(null)
         mediaSession?.run {
             player.removeListener(playerListener)
@@ -339,12 +424,14 @@ class PlaybackService : MediaSessionService() {
         val mode = settings.otherAppAudioMode
         // Chế độ PAUSE: bật audio focus chuẩn, Android sẽ tự dừng nhạc khi app khác phát.
         player.setAudioAttributes(MUSIC_ATTRIBUTES, mode == OtherAppAudioMode.PAUSE)
+        crossfade.queueChanged()
 
         if (mode == OtherAppAudioMode.LOWER_VOLUME) {
             otherAppMonitor.start()
         } else {
             otherAppMonitor.stop()
-            player.volume = 1f
+            baseVolume = 1f
+            applyVolume()
         }
     }
 
@@ -354,7 +441,18 @@ class PlaybackService : MediaSessionService() {
     private var retriedAt = 0L
 
     private val playerListener = object : Player.Listener {
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) crossfade.queueChanged()
+        }
+
+        override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) = crossfade.queueChanged()
+
+        override fun onRepeatModeChanged(repeatMode: Int) = crossfade.queueChanged()
+
+        override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) = crossfade.jumped()
+
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            crossfade.playingChanged()
             // Người dùng tự bấm phát trong lúc gọi: bỏ việc tự phát tiếp sau cuộc gọi.
             if (playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
                 pausedByCall = false
@@ -364,6 +462,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) failedInRow = 0
+            crossfade.playingChanged()
             otherAppMonitor.refresh()
         }
 
@@ -388,8 +487,6 @@ class PlaybackService : MediaSessionService() {
             player.prepare()
         }
 
-        override fun onAudioSessionIdChanged(audioSessionId: Int) =
-            eqEngine.apply(audioSessionId, audioSettings.prefs.value)
 
         override fun onTracksChanged(tracks: Tracks) {
             val format = tracks.groups.firstOrNull { it.type == C.TRACK_TYPE_AUDIO && it.isSelected }

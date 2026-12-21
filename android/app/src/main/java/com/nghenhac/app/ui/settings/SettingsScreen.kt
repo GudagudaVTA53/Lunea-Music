@@ -76,6 +76,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -189,6 +190,13 @@ fun SettingsScreen(
                 LookChoice("Ảnh bìa", CoverShape.entries, look.cover, { it.label }) { viewModel.setPlayerLook(look.copy(cover = it)) }
                 LookChoice("Hình nền", PlayerBackground.entries, look.background, { it.label }) { viewModel.setPlayerLook(look.copy(background = it)) }
             }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Thanh tua hình sóng nhạc", modifier = Modifier.weight(1f))
+                Switch(checked = look.wave, onCheckedChange = { viewModel.setPlayerLook(look.copy(wave = it)) })
+            }
             LookChoice("Thanh phát nhỏ", MiniPlayerStyle.entries, look.mini, { it.label }) { viewModel.setPlayerLook(look.copy(mini = it)) }
         }
 
@@ -242,6 +250,7 @@ fun SettingsScreen(
             LinkRow("Nguồn thông tin", onOpenSources)
         }
         SettingsGroup("Chạy nền", Icons.Rounded.BatteryChargingFull, opened, open) { BatteryRow() }
+        SettingsGroup("Sao lưu", Icons.Rounded.Backup, opened, open) { BackupSettings() }
         SettingsGroup("Cập nhật", Icons.Rounded.SystemUpdate, opened, open) { UpdateSettings() }
         Spacer(Modifier.height(16.dp))
     }

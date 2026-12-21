@@ -22,8 +22,8 @@ android {
         applicationId = "com.nghenhac.app"
         minSdk = 26          // Android 8.0 trở lên
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.5.1"
+        versionCode = 8
+        versionName = "1.6"
     }
 
     buildTypes {
@@ -105,6 +105,7 @@ dependencies {
     implementation(libs.ktor.serialization.json)
     implementation(libs.kuromoji) // đọc chữ Hán trong lời Nhật khi không có mạng
     implementation(libs.material.color) // tính bảng màu từ một màu gốc
+    implementation(libs.taglib)
     implementation(libs.jump3r) // Android không có sẵn bộ nén MP3
 
     implementation(libs.room.runtime)

@@ -57,6 +57,7 @@ import com.nghenhac.app.ui.library.TrackMenuSheet
 import com.nghenhac.app.ui.ai.AskAiScreen
 import com.nghenhac.app.ui.ai.OrganizeScreen
 import com.nghenhac.app.ui.audio.EqualizerScreen
+import com.nghenhac.app.ui.audio.SoundSheet
 import com.nghenhac.app.ui.player.MiniPlayer
 import com.nghenhac.app.ui.player.NowPlayingScreen
 import com.nghenhac.app.ui.player.PlayerUiState
@@ -66,6 +67,7 @@ import com.nghenhac.app.ui.player.QueuePage
 import com.nghenhac.app.ui.filter.FilterScreen
 import com.nghenhac.app.ui.settings.FemmeAnimationsScreen
 import com.nghenhac.app.ui.settings.SettingsScreen
+import com.nghenhac.app.ui.stats.StatsScreen
 import com.nghenhac.app.ui.theme.StyledBackground
 import com.nghenhac.app.ui.theme.CharacterCue
 import com.nghenhac.app.ui.theme.LocalCharacterCue
@@ -84,6 +86,12 @@ import com.nghenhac.app.appContainer
 import com.nghenhac.app.data.library.PlayedSong
 import com.nghenhac.app.ui.library.ListLook
 import com.nghenhac.app.ui.library.LocalListLook
+import com.nghenhac.app.data.tags.canEditTags
+import com.nghenhac.app.ui.library.LocalEditTags
+import com.nghenhac.app.ui.library.LocalSelection
+import com.nghenhac.app.ui.library.Selection
+import com.nghenhac.app.ui.library.SelectionBar
+import com.nghenhac.app.ui.library.TagSheet
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -121,8 +129,16 @@ fun AppRoot(
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var shelf by rememberSaveable { mutableStateOf(LibraryTab.ALBUMS) }
     var openAlbumId by rememberSaveable { mutableStateOf<Long?>(null) }
-    var playlistTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var playlistFor by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    var playlistOnline by remember { mutableStateOf<PlayedSong?>(null) }
+    val pickPlaylist = { song: PlayedSong ->
+        playlistOnline = song
+        playlistFor = listOf(song.mediaId)
+    }
+    var editing by rememberSaveable { mutableStateOf<List<Long>>(emptyList()) }
+    val selection = remember { Selection() }
     var organizeOpen by rememberSaveable { mutableStateOf(false) }
+    var statsOpen by rememberSaveable { mutableStateOf(false) }
     var stageOpen by rememberSaveable { mutableStateOf(false) }
     val userLists = LocalContext.current.appContainer.userLists
     val lists by userLists.lists.collectAsStateWithLifecycle()
@@ -131,6 +147,7 @@ fun AppRoot(
     var menuTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
     var sourceTrackId by rememberSaveable { mutableStateOf<Long?>(null) }
     var equalizerOpen by rememberSaveable { mutableStateOf(false) }
+    var soundOpen by rememberSaveable { mutableStateOf(false) }
     var femmeOpen by rememberSaveable { mutableStateOf(false) }
     var aiOpen by rememberSaveable { mutableStateOf(false) }
     var sourcesOpen by rememberSaveable { mutableStateOf(false) }
@@ -183,7 +200,7 @@ fun AppRoot(
     )
 
     // Bị màn hình khác che thì Femme nghỉ.
-    val coveredByTool = equalizerOpen || femmeOpen || aiOpen || organizeOpen || sourcesOpen || askTrackId != null
+    val coveredByTool = statsOpen || equalizerOpen || femmeOpen || aiOpen || organizeOpen || sourcesOpen || askTrackId != null
     val playerShown = nowPlayingOpen && player.hasMedia
     val stageShown = stageOpen && player.hasMedia
 
@@ -214,6 +231,8 @@ fun AppRoot(
         LocalPlayerLook provides playerLook,
         LocalCharacterCue provides cue,
         LocalCharacterVisible provides !coveredByTool,
+        LocalSelection provides selection,
+        LocalEditTags provides { editing = it },
     ) {
         Box(Modifier.fillMaxSize()) {
             StyledBackground(
@@ -229,6 +248,17 @@ fun AppRoot(
                 bottomBar = {
                     Column {
                         UpdateNotice()
+                        if (selection.on) {
+                            SelectionBar(
+                                selection = selection,
+                                onAlbum = {
+                                    val chosen = tracks.orEmpty().filter { it.id in selection.ids }.mapTo(HashSet()) { it.albumId }
+                                    selection.add(tracks.orEmpty().filter { it.albumId in chosen })
+                                },
+                                onEdit = { editing = selection.ids.toList() },
+                                onPlaylist = { playlistFor = selection.ids.map { it.toString() } },
+                            )
+                        }
                         if (player.hasMedia) {
                             MiniPlayer(
                                 state = live.value,
@@ -293,6 +323,7 @@ fun AppRoot(
                                 destination = Destination.LIBRARY
                             },
                             onTrackMenu = { menuTrackId = it.id },
+                            onHistory = { statsOpen = true },
                         )
                     }
 
@@ -323,7 +354,9 @@ fun AppRoot(
                             userLists = userLists,
                             onPlayItems = playerViewModel::playItems,
                             onShuffleItems = playerViewModel::shuffleItems,
+                            onPlaylist = pickPlaylist,
                             onOrganize = { organizeOpen = true },
+                            onMessage = libraryViewModel::say,
                             filter = {
                                 FilterScreen(
                                     currentMediaId = player.currentMediaId,
@@ -347,6 +380,7 @@ fun AppRoot(
                         onPlay = playerViewModel::playYouTube,
                         onPlayRadio = playerViewModel::playYouTubeRadio,
                         onQueue = playerViewModel::queueYouTube,
+                        onPlaylist = pickPlaylist,
                     )
                 }
             }
@@ -368,7 +402,7 @@ fun AppRoot(
                     onCycleRepeat = playerViewModel::cycleRepeatMode,
                     onVideo = { openVideo(live.value) },
                     originalTitle = playingTrack?.originalTitle,
-                    onEqualizer = { equalizerOpen = true },
+                    onEqualizer = { soundOpen = true },
                     queue = { QueuePage(live.value, playerViewModel) },
                     onAskAi = playingTrack?.let { track -> { askTrackId = track.id } },
                     favorite = favoriteNow,
@@ -428,7 +462,15 @@ fun AppRoot(
                     },
                     onPlaylist = {
                         menuTrackId = null
-                        playlistTrackId = menuTrack.id
+                        playlistFor = listOf(menuTrack.id.toString())
+                    },
+                    onEditTags = {
+                        menuTrackId = null
+                        editing = listOf(menuTrack.id)
+                    },
+                    onSelect = {
+                        menuTrackId = null
+                        selection.start(menuTrack)
                     },
                 )
             }
@@ -447,15 +489,34 @@ fun AppRoot(
                 }
             }
 
-            val playlistTrack = playlistTrackId?.let { id -> tracks?.firstOrNull { it.id == id } }
-            if (playlistTrack != null) {
+            BackHandler(enabled = selection.on && !playerShown && !stageShown && !coveredByTool) { selection.clear() }
+
+            val editedTracks = remember(editing) { tracks.orEmpty().filter { it.id in editing && it.canEditTags } }
+            if (editedTracks.isNotEmpty()) {
+                TagSheet(
+                    tracks = editedTracks,
+                    editor = context.appContainer.tagEditor,
+                    whileReleased = { ids, block -> playerViewModel.whileReleased(ids, block) },
+                    onDismiss = { editing = emptyList() },
+                    onDone = {
+                        editing = emptyList()
+                        selection.clear()
+                        libraryViewModel.say(it)
+                    },
+                )
+            }
+
+            if (playlistFor.isNotEmpty()) {
                 PlaylistSheet(
-                    track = playlistTrack,
-                    playlists = lists.playlists,
+                    songs = playlistFor,
+                    lists = lists,
                     tracks = tracks.orEmpty(),
-                    onDismiss = { playlistTrackId = null },
-                    onToggle = { userLists.toggle(it.id, playlistTrack.id) },
-                    onCreate = { userLists.create(it, playlistTrack.id) },
+                    onDismiss = {
+                        playlistFor = emptyList()
+                        playlistOnline = null
+                    },
+                    onToggle = { userLists.toggle(it.id, playlistFor, playlistOnline) },
+                    onCreate = { userLists.create(it, playlistFor, playlistOnline) },
                 )
             }
 
@@ -477,11 +538,23 @@ fun AppRoot(
                 }
             }
 
+            if (statsOpen) StatsScreen(tracks.orEmpty(), sort.stats, playerViewModel::playAgain) { statsOpen = false }
+
             if (organizeOpen) OrganizeScreen(sorted, onClose = { organizeOpen = false }, onOpenKeys = { aiOpen = true })
 
             if (aiOpen) AiScreen(onClose = { aiOpen = false })
 
             if (sourcesOpen) SourcesScreen(onClose = { sourcesOpen = false })
+
+            if (soundOpen) {
+                SoundSheet(
+                    onDismiss = { soundOpen = false },
+                    onEqualizer = {
+                        soundOpen = false
+                        equalizerOpen = true
+                    },
+                )
+            }
 
             if (equalizerOpen) EqualizerScreen(onClose = { equalizerOpen = false })
 

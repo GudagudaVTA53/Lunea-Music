@@ -67,7 +67,7 @@ class AiOrganizer(private val hub: AiHub, private val userLists: UserLists, priv
     fun save() {
         val folders = _state.value.folders
         if (folders.isEmpty() || _state.value.saved || _state.value.running) return
-        userLists.addAll(folders.map { it.name to it.trackIds })
+        userLists.addAll(folders.map { folder -> folder.name to folder.trackIds.map { it.toString() } })
         _state.update { it.copy(saved = true) }
     }
 

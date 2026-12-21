@@ -1,0 +1,12 @@
+Âm thanh không gian trong Lunéa dùng số đo tai (HRTF) MIT KEMAR.
+
+HRTF Measurements of a KEMAR Dummy-Head Microphone
+Bill Gardner and Keith Martin, MIT Media Lab
+Copyright 1994 by the MIT Media Laboratory.
+https://sound.media.mit.edu/resources/KEMAR.html
+
+The data is provided free with no restrictions on use, provided the authors
+are cited when the data is used in any research or commercial application.
+
+File ears.bin là bản đã chỉnh từ bộ số đo này: dưới 500 Hz được pha với mô hình
+đầu hình cầu. File được tạo bằng tool tao-tai.mjs của Lunéa.

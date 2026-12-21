@@ -36,13 +36,18 @@ class PlayHistory(private val file: File, private val scope: CoroutineScope) {
 
     fun clear() = change { emptyList() }
 
-    private fun change(edit: (List<PlayedSong>) -> List<PlayedSong>) {
-        scope.launch(Dispatchers.IO) {
-            loading.join()
-            lock.withLock {
-                _songs.value = edit(_songs.value)
-                write(_songs.value)
-            }
+    suspend fun current(): List<PlayedSong> {
+        loading.join()
+        return _songs.value
+    }
+
+    fun restore(songs: List<PlayedSong>) = change { old -> (old + songs).distinctBy { it.mediaId }.take(MAX) }
+
+    private fun change(edit: (List<PlayedSong>) -> List<PlayedSong>) = scope.launch(Dispatchers.IO) {
+        loading.join()
+        lock.withLock {
+            _songs.value = edit(_songs.value)
+            write(_songs.value)
         }
     }
 

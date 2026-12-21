@@ -81,6 +81,10 @@ class SourceSettings(context: Context) {
         _state.value = read()
     }
 
+    fun reload() {
+        _state.value = read()
+    }
+
     private fun read() = SourcePrefs(
         on = SourceId.entries.filterTo(LinkedHashSet()) { prefs.getBoolean(it.name, it.defaultOn) },
         autoSearch = prefs.getBoolean(KEY_AUTO, false),

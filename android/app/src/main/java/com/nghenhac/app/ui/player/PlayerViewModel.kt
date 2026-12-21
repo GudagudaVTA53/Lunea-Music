@@ -216,8 +216,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun playAgain(song: QueueSong) {
         viewModelScope.launch {
             val item = if (youTubeId(song.mediaId) != null) {
-                val saved = app.playHistory.songs.value.firstOrNull { it.mediaId == song.mediaId } ?: return@launch
-                youTubeMediaItem(checkNotNull(youTubeId(song.mediaId)), saved.title, saved.artist, saved.artwork, saved.video)
+                val saved = app.playHistory.songs.value.firstOrNull { it.mediaId == song.mediaId }
+                youTubeMediaItem(checkNotNull(youTubeId(song.mediaId)), song.title, song.artist, song.artwork, saved?.video == true)
             } else {
                 app.libraryRepository.tracks.first().firstOrNull { it.id.toString() == song.mediaId }?.toMediaItem() ?: return@launch
             }
@@ -259,6 +259,20 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         wentBackAt = SystemClock.uptimeMillis()
         emit(CharacterEvent.PREVIOUS)
         it.seekToPrevious()
+    }
+
+    suspend fun <T> whileReleased(trackIds: Collection<Long>, block: suspend () -> T): T {
+        val c = controller
+        if (c == null || c.playbackState == Player.STATE_IDLE || c.currentMediaItem?.mediaId?.toLongOrNull() !in trackIds) return block()
+        val play = c.playWhenReady
+        c.pause()
+        c.stop()
+        try {
+            return block()
+        } finally {
+            c.prepare()
+            if (play) c.play()
+        }
     }
 
     fun seekTo(positionMs: Long) = withController { it.seekTo(positionMs) }

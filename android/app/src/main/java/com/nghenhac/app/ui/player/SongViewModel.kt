@@ -166,7 +166,7 @@ class SongViewModel(private val app: AppContainer) : ViewModel() {
     private val info: StateFlow<TrackInfo?> = perTrack(null) { app.infoRepository.observe(it) }
 
     /** Đọc lại file khi sang bài khác, không đọc lại khi chỉ đổi tên hay nhãn. */
-    val file: StateFlow<FileFacts?> = item.distinctUntilChangedBy { it?.track?.contentUri }
+    val file: StateFlow<FileFacts?> = item.distinctUntilChangedBy { it?.track?.run { contentUri to dateModified } }
         .mapLatest { it?.let { item -> app.fileReader.read(item.track) } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
