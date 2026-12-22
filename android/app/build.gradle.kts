@@ -22,8 +22,8 @@ android {
         applicationId = "com.nghenhac.app"
         minSdk = 26          // Android 8.0 trở lên
         targetSdk = 36
-        versionCode = 8
-        versionName = "1.6"
+        versionCode = 9
+        versionName = "1.7"
     }
 
     buildTypes {

@@ -7,6 +7,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.nghenhac.app.AppContainer
 import com.nghenhac.app.appContainer
+import com.nghenhac.app.data.ai.AiException
+import com.nghenhac.app.data.info.Lrc
 import com.nghenhac.app.data.info.LyricsExtra
 import com.nghenhac.app.data.info.SavedLyrics
 import kotlinx.coroutines.CancellationException
@@ -42,10 +44,17 @@ class YouTubeLyricsViewModel(private val app: AppContainer) : ViewModel() {
     /** Nút nào từng bật thì cứ làm cho xong, tắt đi chỉ là không hiện. */
     private val wanted = extras.runningFold(emptySet<LyricsExtra>()) { all, now -> all + now }.drop(1)
 
+    private val asked = MutableStateFlow(0)
+    private var answered = 0
+
     val state: StateFlow<YouTubeLyricsState> =
-        combine(song.filterNotNull(), wanted) { song, wanted -> song to wanted }
+        combine(song.filterNotNull(), wanted, asked) { song, wanted, turn -> Triple(song, wanted, turn) }
             .distinctUntilChanged()
-            .flatMapLatest { (song, wanted) -> load(song, wanted) }
+            .flatMapLatest { (song, wanted, turn) ->
+                val again = turn != answered
+                answered = turn
+                load(song, wanted, again)
+            }
             .flowOn(Dispatchers.IO)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YouTubeLyricsState())
 
@@ -56,7 +65,22 @@ class YouTubeLyricsViewModel(private val app: AppContainer) : ViewModel() {
 
     fun toggle(extra: LyricsExtra) = app.lyricsSettings.toggle(extra)
 
-    private fun load(song: Song, wanted: Set<LyricsExtra>): Flow<YouTubeLyricsState> = flow {
+    fun translateAgain() {
+        if (LyricsExtra.TRANSLATE !in extras.value) app.lyricsSettings.toggle(LyricsExtra.TRANSLATE)
+        asked.value++
+    }
+
+    private suspend fun redo(song: Song, lyrics: SavedLyrics): Pair<SavedLyrics, String?> = try {
+        val lines = Lrc.parse(lyrics.content).map { it.text }
+        val (text, by) = app.lyricsReader.byAi(lines, song.name, LyricsExtra.TRANSLATE, lyrics.translated)
+        val done = lyrics.copy(translated = text, translatedBy = by)
+        app.youTubeLyricsStore.save(song.id, done)
+        done to null
+    } catch (e: AiException) {
+        lyrics to e.message
+    }
+
+    private fun load(song: Song, wanted: Set<LyricsExtra>, again: Boolean): Flow<YouTubeLyricsState> = flow {
         var lyrics = app.youTubeLyricsStore.load(song.id)
         if (lyrics == null) {
             emit(YouTubeLyricsState())
@@ -65,6 +89,15 @@ class YouTubeLyricsViewModel(private val app: AppContainer) : ViewModel() {
         if (lyrics == null) {
             emit(YouTubeLyricsState(work = LyricsWork(message = "Chưa có lời")))
             return@flow
+        }
+        if (again) {
+            emit(YouTubeLyricsState(lyrics, LyricsWork(busy = "Đang dịch lại")))
+            val (done, problem) = redo(song, lyrics)
+            lyrics = done
+            if (problem != null) {
+                emit(YouTubeLyricsState(lyrics, LyricsWork(message = problem)))
+                return@flow
+            }
         }
         if (wanted.isNotEmpty()) emit(YouTubeLyricsState(lyrics, LyricsWork(busy = "Đang dịch")))
         val message = app.lyricsReader.fill(lyrics, song.name, wanted) {

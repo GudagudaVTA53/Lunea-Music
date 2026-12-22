@@ -131,7 +131,7 @@ class LyricsRepository(
         val saved = dao.lyrics(track.id) ?: return
         val lines = Lrc.parse(saved.content).map { it.text }
         if (extra !in usefulExtras(lines)) return
-        val (result, by) = lyricsReader.byAi(lines, songName(track), extra)
+        val (result, by) = lyricsReader.byAi(lines, songName(track), extra, saved.translated.takeIf { extra == LyricsExtra.TRANSLATE })
         // Trong lúc chờ mà lời đã đổi thì bỏ kết quả, vì không còn khớp dòng.
         val now = dao.lyrics(track.id)?.takeIf { it.content == saved.content } ?: return
         dao.saveLyrics(

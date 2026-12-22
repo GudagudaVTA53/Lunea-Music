@@ -68,6 +68,7 @@ import com.nghenhac.app.data.info.LyricLine
 import com.nghenhac.app.data.info.Lrc
 import com.nghenhac.app.data.info.LyricsExtra
 import com.nghenhac.app.data.info.SavedLyrics
+import com.nghenhac.app.data.info.usefulExtras
 import com.nghenhac.app.data.settings.AppStyle
 import com.nghenhac.app.data.settings.PlayerFace
 import com.nghenhac.app.ui.theme.Ambient
@@ -167,6 +168,7 @@ internal fun StageScreen(
                                 appearance.player = chosen.copy(face = option)
                             }
                         }
+                        StageAgain(state, viewModel, look) { touches++ }
                         StageChip("Femme", femme, look) {
                             touches++
                             femme = !femme
@@ -212,6 +214,32 @@ private fun StageChip(label: String, on: Boolean, look: FaceLook, onClick: () ->
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
     )
+}
+
+@Composable
+private fun StageAgain(state: PlayerUiState, viewModel: SongViewModel, look: FaceLook, onTouch: () -> Unit) {
+    val lyrics: SavedLyrics?
+    val work: LyricsWork
+    val again: () -> Unit
+    if (state.youTubeId != null) {
+        val online: YouTubeLyricsViewModel = viewModel(factory = YouTubeLyricsViewModel.Factory)
+        val page by online.state.collectAsStateWithLifecycle()
+        lyrics = page.lyrics
+        work = page.work
+        again = online::translateAgain
+    } else {
+        val saved by viewModel.lyrics.collectAsStateWithLifecycle()
+        val now by viewModel.work.collectAsStateWithLifecycle()
+        lyrics = saved
+        work = now
+        again = viewModel::translateAgain
+    }
+    val useful = remember(lyrics?.content) { LyricsExtra.TRANSLATE in usefulExtras(Lrc.parse(lyrics?.content.orEmpty()).map { it.text }) }
+    if (!useful) return
+    StageChip(work.busy ?: work.message ?: "Dịch lại", work.busy != null, look) {
+        onTouch()
+        if (work.busy == null) again()
+    }
 }
 
 @Composable

@@ -130,9 +130,17 @@ class SongViewModel(private val app: AppContainer) : ViewModel() {
         if (extra in extras.value && !ready) run("Đang dịch") { null }
     }
 
-    fun readByAi() = run("AI đang dịch") { item ->
-        LyricsExtra.entries.forEach { app.lyricsRepository.addByAi(item.track, it) }
+    fun readByAi() = run("AI đang phiên âm") { item ->
+        app.lyricsRepository.addByAi(item.track, LyricsExtra.ROMANIZE)
         null
+    }
+
+    fun translateAgain() {
+        if (LyricsExtra.TRANSLATE !in extras.value) app.lyricsSettings.toggle(LyricsExtra.TRANSLATE)
+        run("Đang dịch lại") { item ->
+            app.lyricsRepository.addByAi(item.track, LyricsExtra.TRANSLATE)
+            null
+        }
     }
 
     fun saveLyrics(text: String) = run("Đang lưu") {

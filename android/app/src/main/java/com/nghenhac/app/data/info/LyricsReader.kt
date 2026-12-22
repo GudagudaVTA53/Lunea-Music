@@ -14,6 +14,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.IOException
 import java.lang.Character.UnicodeScript
+import java.text.Normalizer
 
 /** Cách hiện lời cho người không đọc được tiếng gốc. */
 enum class LyricsExtra { TRANSLATE, ROMANIZE }
@@ -35,8 +36,10 @@ class LyricsReader(private val net: Net, private val hub: AiHub) {
      * Làm những phần trong [wanted] còn thiếu. Mỗi phần xong thì gọi [onStep].
      * @param song tên bài và ca sĩ, để AI hiểu đúng ý bài. @return câu báo, null = ổn.
      */
-    suspend fun fill(lyrics: SavedLyrics, song: String, wanted: Set<LyricsExtra>, onStep: suspend (SavedLyrics) -> Unit): String? = coroutineScope {
-        val lines = Lrc.parse(lyrics.content).map { it.text }
+    suspend fun fill(saved: SavedLyrics, song: String, wanted: Set<LyricsExtra>, onStep: suspend (SavedLyrics) -> Unit): String? = coroutineScope {
+        val lines = Lrc.parse(saved.content).map { it.text }
+        val bare = saved.translated?.let { lacksMarks(lines, it.split('\n')) } == true
+        val lyrics = if (bare) saved.copy(translated = null, translatedBy = null) else saved
         val todo = wanted intersect usefulExtras(lines)
         val romanize = LyricsExtra.ROMANIZE in todo && lyrics.romanized == null
         val translate = LyricsExtra.TRANSLATE in todo && lyrics.translated == null
@@ -74,21 +77,33 @@ class LyricsReader(private val net: Net, private val hub: AiHub) {
     }
 
     /** Bản dịch hoặc phiên âm, kèm tên AI đã làm. */
-    suspend fun byAi(lines: List<String>, song: String, extra: LyricsExtra): Pair<String, String> {
+    suspend fun byAi(lines: List<String>, song: String, extra: LyricsExtra, old: String? = null): Pair<String, String> {
+        val translate = extra == LyricsExtra.TRANSLATE
+        val before = old?.split('\n')?.takeUnless { lacksMarks(lines, it) }?.let { lines.zip(it).toMap() }.orEmpty()
         val done = HashMap<String, String>()
         var by = ""
         // Điệp khúc lặp lại thì chỉ gửi một lần.
         val unique = lines.filter { it.isNotBlank() }.distinct()
         for (part in unique.chunked(LINES_PER_REQUEST)) {
-            val list = JSONArray(part.mapIndexed { i, text -> JSONObject().put("i", i).put("t", text) })
+            val list = JSONArray(part.mapIndexed { i, text -> JSONObject().put("i", i).put("t", text).put("old", before[text]?.ifBlank { null }) })
             val input = JSONObject().put("song", song).put("lines", list)
-            val system = if (extra == LyricsExtra.TRANSLATE) AiPrompts.TRANSLATE else AiPrompts.ROMANIZE
-            val reply = hub.ask(AiRequest(system, listOf(AiTurn(true, input.toString())), AiPrompts.linesSchema, quick = true))
-            by = reply.by
-            reply.json.optJSONArray("lines").objects().forEach { line ->
-                val text = part.getOrNull(line.optInt("i", -1)) ?: return@forEach
-                line.cleanText("t", 400)?.let { done[text] = it }
+            suspend fun ask(system: String): List<String> {
+                val schema = if (translate) AiPrompts.subtitleSchema else AiPrompts.linesSchema
+                val reply = hub.ask(AiRequest(system, listOf(AiTurn(true, input.toString())), schema, quick = !translate))
+                by = reply.by
+                val out = MutableList(part.size) { "" }
+                reply.json.optJSONArray("lines").objects().forEach { line ->
+                    val i = line.optInt("i", -1)
+                    if (i in part.indices) line.cleanText("t", 400)?.let { out[i] = it }
+                }
+                return out
             }
+            var out = ask(if (translate) AiPrompts.TRANSLATE else AiPrompts.ROMANIZE)
+            if (translate && lacksMarks(part, out)) {
+                out = ask("${AiPrompts.TRANSLATE}\n${AiPrompts.MARKS_AGAIN}")
+                if (lacksMarks(part, out)) throw AiException("AI dịch thiếu dấu")
+            }
+            out.forEachIndexed { i, text -> if (text.isNotEmpty()) done[part[i]] = text }
         }
         if (done.size * 10 < unique.size * 8) throw AiException("AI dịch thiếu. Thử lại.")
         return lines.joinToString("\n") { done[it].orEmpty() } to by
@@ -194,6 +209,13 @@ private fun language(line: String, japanese: Boolean): String = when {
 
 /** Những chữ chỉ tiếng Việt mới có. */
 private val VIETNAMESE = Regex("[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệịỉọỏốồổỗộớờởỡợụủứừửữựỵỷỹ]", RegexOption.IGNORE_CASE)
+
+private val MARKS = Regex("[\\u0300-\\u036f\\u0111]", RegexOption.IGNORE_CASE)
+
+internal fun lacksMarks(lines: List<String>, texts: List<String>): Boolean {
+    val real = texts.filterIndexed { i, text -> text.isNotBlank() && text != lines.getOrNull(i) && text.trim().split(' ').size > 2 }
+    return real.size > 2 && real.count { MARKS.containsMatchIn(Normalizer.normalize(it, Normalizer.Form.NFD)) } * 2 < real.size
+}
 
 private fun isVietnamese(lines: List<String>): Boolean {
     val latin = lines.filter { it.isNotBlank() && isLatin(it) }

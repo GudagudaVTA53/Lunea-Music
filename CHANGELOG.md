@@ -1,5 +1,10 @@
 # Lịch sử cập nhật
 
+## v1.7 (22/12/2026)
+- Sửa lỗi Vietsub đôi khi mất hết dấu: bản thiếu dấu được dịch lại, bản đã lưu cũng tự sửa.
+- Vietsub mềm và giàu chất thơ hơn.
+- Nút Dịch lại ngay màn nghe nhạc và trang Lời.
+
 ## v1.6 (22/12/2026)
 - Panoramic Sound cho tai nghe, loa và Bluetooth. Bật sẵn ở chế độ Auto: tai nghe dùng Panorama, loa dùng Wide. Có thêm 8D Audio. Muốn nghe tiếng gốc thì chọn Tắt trong mục Âm thanh.
 - Chỉnh tốc độ phát và Pitch, có Crossfade.

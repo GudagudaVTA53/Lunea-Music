@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -98,7 +99,7 @@ internal fun LyricsPage(state: PlayerUiState, viewModel: SongViewModel, active: 
                 }
             }
         }
-        LyricsBar(lyrics, work, extras, viewModel::toggleExtra) {
+        LyricsBar(lyrics, work, extras, viewModel::toggleExtra, viewModel::translateAgain) {
             if (lyrics != null) {
                 var menu by remember { mutableStateOf(false) }
                 Box {
@@ -117,7 +118,7 @@ internal fun LyricsPage(state: PlayerUiState, viewModel: SongViewModel, active: 
                         entry("Tìm lại", viewModel::searchLyricsAgain)
                         entry("Sửa, dán lời") { editing = true }
                         entry("Mở file .lrc") { openFile.launch(ANY_FILE) }
-                        entry("Dịch lại bằng AI", viewModel::readByAi)
+                        if (LyricsExtra.ROMANIZE in usefulExtras(Lrc.parse(lyrics.content).map { it.text })) entry("Phiên âm lại bằng AI", viewModel::readByAi)
                         entry("Chép lời bằng AI") { confirming = true }
                     }
                 }
@@ -170,7 +171,7 @@ internal fun YouTubeLyricsPage(state: PlayerUiState, active: Boolean, onSeek: (L
                 page.work.busy == null -> Text(page.work.message.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        LyricsBar(lyrics, page.work, extras, viewModel::toggle)
+        LyricsBar(lyrics, page.work, extras, viewModel::toggle, viewModel::translateAgain)
     }
 }
 
@@ -181,6 +182,7 @@ private fun LyricsBar(
     work: LyricsWork,
     extras: Set<LyricsExtra>,
     onToggle: (LyricsExtra) -> Unit,
+    onAgain: () -> Unit,
     trailing: @Composable () -> Unit = {},
 ) {
     val useful = remember(lyrics?.content) { usefulExtras(Lrc.parse(lyrics?.content.orEmpty()).map { it.text }) }
@@ -196,6 +198,9 @@ private fun LyricsBar(
         }
         chip(LyricsExtra.ROMANIZE, "Phiên âm")
         chip(LyricsExtra.TRANSLATE, "Vietsub")
+        if (LyricsExtra.TRANSLATE in useful) IconButton(onClick = onAgain, enabled = work.busy == null) {
+            Icon(Icons.Rounded.Refresh, contentDescription = "Dịch lại")
+        }
         Text(
             text = work.busy ?: work.message.takeIf { lyrics != null } ?: listOfNotNull(lyrics?.source, lyrics?.translatedBy?.substringBefore(" · ")).joinToString(" · "),
             style = MaterialTheme.typography.bodySmall,
