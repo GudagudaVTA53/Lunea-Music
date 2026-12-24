@@ -1,14 +1,10 @@
 package com.nghenhac.app.playback.audio
 
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.ceil
 import kotlin.math.cos
-import kotlin.math.exp
-import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** Chạy bộ lọc không gian trên nhạc. Phải giống App/src/core/space/engine.ts của bản PC. */
@@ -26,7 +22,6 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
     private val im = FloatArray(n)
     private val sum = List(2) { Wave(half + 1) }
     private val path = Wave(half + 1)
-    private val guard = PeakGuard(rate)
     private val flat = Space(
         room = List(4) { i -> listOf(Wave(half + 1).also { if (i == 0 || i == 3) it.re.fill(1f) }) },
         near = null,
@@ -47,7 +42,6 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
         heard.forEach { pair -> pair.forEach(Wave::clear) }
         input.forEach { it.fill(0f) }
         output.forEach { it.fill(0f) }
-        guard.reset()
         at = 0
     }
 
@@ -66,7 +60,6 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
             }
             inLeft[block + at] = left
             inRight[block + at] = right
-            guard.step(data, i * 2)
             if (++at == block) {
                 at = 0
                 turn()
@@ -186,67 +179,5 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
 
     private companion object {
         const val ORBIT_SECONDS = 12.0
-    }
-}
-
-/** Nhìn trước 1,5 mili giây để hạ âm lượng êm trước chỗ quá to, nhờ vậy không bị rè. */
-internal class PeakGuard(rate: Int) {
-    private val size = (rate * 0.0015).roundToInt()
-    private val left = FloatArray(size)
-    private val right = FloatArray(size)
-    private val gains = FloatArray(size) { 1f }
-    private val lows = DoubleArray(size + 1)
-    private val times = LongArray(size + 1)
-    private val release = 1 - exp(-1 / (0.12 * rate))
-    private var head = 0
-    private var count = 0
-    private var at = 0
-    private var clock = 0L
-    private var held = 1.0
-    private var total = size.toDouble()
-
-    fun reset() {
-        left.fill(0f)
-        right.fill(0f)
-        gains.fill(1f)
-        total = size.toDouble()
-        held = 1.0
-        head = 0
-        count = 0
-        at = 0
-        clock = 0
-    }
-
-    fun step(data: FloatArray, i: Int) {
-        val wrap = size + 1
-        val peak = max(abs(data[i]), abs(data[i + 1]))
-        val need = if (peak > CEILING) CEILING.toDouble() / peak else 1.0
-        while (count > 0 && lows[(head + count - 1) % wrap] >= need) count--
-        val tail = (head + count) % wrap
-        lows[tail] = need
-        times[tail] = clock
-        count++
-        if (times[head] <= clock - size) {
-            head = (head + 1) % wrap
-            count--
-        }
-        clock++
-        val low = lows[head]
-        held = if (low < held) low else held + (low - held) * release
-        val gain = held.toFloat()
-        total += (gain - gains[at]).toDouble()
-        gains[at] = gain
-        val l = left[at]
-        val r = right[at]
-        left[at] = data[i]
-        right[at] = data[i + 1]
-        at = (at + 1) % size
-        val even = min(1.0, total / size).toFloat()
-        data[i] = l * even
-        data[i + 1] = r * even
-    }
-
-    private companion object {
-        const val CEILING = 0.98f
     }
 }

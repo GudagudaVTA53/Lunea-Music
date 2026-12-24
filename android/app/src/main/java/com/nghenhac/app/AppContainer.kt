@@ -4,6 +4,7 @@ import android.content.Context
 import com.nghenhac.app.data.ai.AiRepository
 import com.nghenhac.app.data.ai.AiHub
 import com.nghenhac.app.data.artwork.ArtworkLoader
+import com.nghenhac.app.data.audio.AutoEq
 import com.nghenhac.app.data.backup.Backup
 import com.nghenhac.app.data.backup.PlaylistFiles
 import com.nghenhac.app.data.db.AppDatabase
@@ -27,6 +28,9 @@ import com.nghenhac.app.data.video.VideoRepository
 import com.nghenhac.app.playback.audio.AudioState
 import com.nghenhac.app.playback.audio.AutoSpatial
 import com.nghenhac.app.playback.audio.MusicMeter
+import com.nghenhac.app.playback.audio.PhoneTuner
+import com.nghenhac.app.playback.audio.SongMemory
+import com.nghenhac.app.playback.audio.SystemSpatial
 import com.nghenhac.app.data.youtube.YouTubeAccount
 import com.nghenhac.app.data.youtube.YouTubeLyricsStore
 import com.nghenhac.app.data.youtube.YouTubeRepository
@@ -80,6 +84,14 @@ class AppContainer(context: Context) {
     val audioState = AudioState()
 
     val autoSpatial: AutoSpatial by lazy { AutoSpatial(appContext, audioState, appScope) }
+
+    val systemSpatial: SystemSpatial by lazy { SystemSpatial(appContext) }
+
+    val autoEq: AutoEq by lazy { AutoEq(File(appContext.filesDir, "autoeq"), net) }
+
+    val phoneTuner: PhoneTuner by lazy { PhoneTuner(appContext, audioSettings, autoSpatial, autoEq, appScope) }
+
+    internal val songMemory: SongMemory by lazy { SongMemory(appContext) }
 
     /** Độ mạnh của nhạc đang phát, để Femme nhảy theo. */
     val musicMeter = MusicMeter()

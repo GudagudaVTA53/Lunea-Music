@@ -70,11 +70,13 @@ internal object Pcm {
         return count
     }
 
-    fun putFloats(source: FloatArray, count: Int, target: ByteBuffer, encoding: Int) {
+    /** Xuống 16-bit thì thêm dither, nhờ vậy chỗ thật êm không bị rè theo nhạc. */
+    fun putFloats(source: FloatArray, count: Int, target: ByteBuffer, encoding: Int, dither: Dither) {
         for (i in 0 until count) {
             val sample = source[i]
             when (encoding) {
-                C.ENCODING_PCM_16BIT -> target.putShort((sample * 0x8000).roundToInt().coerceIn(-0x8000, 0x7FFF).toShort())
+                C.ENCODING_PCM_16BIT ->
+                    target.putShort((sample * 0x8000 + dither.next()).roundToInt().coerceIn(-0x8000, 0x7FFF).toShort())
                 C.ENCODING_PCM_24BIT -> target.put24((sample * 0x800000).roundToInt().coerceIn(-0x800000, 0x7FFFFF))
                 C.ENCODING_PCM_32BIT -> target.putInt((sample * 2147483648.0).toInt())
                 else -> target.putFloat(sample)
@@ -89,6 +91,24 @@ internal object Pcm {
         put(value.toByte())
         put((value shr 8).toByte())
         put((value shr 16).toByte())
+    }
+}
+
+/** Nhiễu tam giác rất nhỏ, tối đa một nấc 16-bit. */
+internal class Dither {
+    private var seed = 0x1F123BB5
+
+    fun next(): Float = (random() - random()) * STEP
+
+    private fun random(): Int {
+        seed = seed xor (seed shl 13)
+        seed = seed xor (seed ushr 17)
+        seed = seed xor (seed shl 5)
+        return seed ushr 8
+    }
+
+    private companion object {
+        const val STEP = 1f / (1 shl 24)
     }
 }
 

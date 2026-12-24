@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nghenhac.app.appContainer
 import com.nghenhac.app.data.settings.SpatialMode
@@ -63,6 +64,7 @@ internal fun SoundControls() {
     val settings = LocalContext.current.appContainer.audioSettings
     val prefs by settings.prefs.collectAsStateWithLifecycle()
     val open = !prefs.bitPerfect
+    QuickResponse()
 
     if (!open) {
         Text(
@@ -106,18 +108,29 @@ internal fun SoundControls() {
         enabled = open,
     )
 
+    val system = LocalContext.current.appContainer.systemSpatial
+    val ready by system.ready.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { system.refresh() }
     Heading("Panoramic Sound")
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SpatialMode.entries.forEach { mode ->
             FilterChip(
-                selected = prefs.spatialActive == mode,
+                selected = prefs.spatialActive == mode && !prefs.systemSpatialActive,
                 enabled = open,
-                onClick = { settings.update { it.copy(spatial = mode) } },
+                onClick = { settings.update { it.copy(spatial = mode, systemSpatial = false) } },
                 label = { Text(mode.label) },
             )
         }
+        if (ready || prefs.systemSpatial) {
+            FilterChip(
+                selected = prefs.systemSpatialActive,
+                enabled = open,
+                onClick = { settings.update { it.copy(systemSpatial = true) } },
+                label = { Text("Spatial của máy") },
+            )
+        }
     }
-    if (prefs.spatialActive != SpatialMode.OFF) {
+    if (prefs.spatialActive != SpatialMode.OFF || prefs.systemSpatialActive) {
         Heading("Độ rộng", "${prefs.spatialDepth}%")
         Slider(
             value = prefs.spatialDepth.toFloat(),
@@ -133,6 +146,7 @@ internal fun SoundControls() {
         val output by container.audioState.output.collectAsStateWithLifecycle()
         Text(
             when {
+                prefs.systemSpatialActive -> if (ready) "App gửi nhạc 5.1, máy tự dựng âm vòm" else "Tai nghe đang nối chưa dùng được Spatial của máy"
                 output != null && running != SpatialMode.OFF -> "Đang chạy ${running.label}"
                 prefs.spatialActive == SpatialMode.AUTO -> "Auto chọn ${best.label} cho thiết bị này"
                 else -> "Phát nhạc để nghe thử"
@@ -140,9 +154,12 @@ internal fun SoundControls() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Compare(container.audioState.original)
     }
-    if (open) SystemEffect { settings.update { it.copy(spatial = SpatialMode.OFF) } }
+    SmartSoundRows()
+    val curve by LocalContext.current.appContainer.phoneTuner.state.collectAsStateWithLifecycle()
+    val changed = prefs.spatialActive != SpatialMode.OFF || prefs.smartActive || prefs.levelerActive || prefs.eqActive || curve.curve != null
+    if (open && changed && !prefs.systemSpatialActive) Compare(LocalContext.current.appContainer.audioState.original)
+    if (open) SystemEffect { settings.update { it.copy(spatial = SpatialMode.OFF, systemSpatial = false, smartEq = false, leveler = false) } }
 
     Heading("Crossfade", if (prefs.crossfadeActive == 0) "Tắt" else "${prefs.crossfadeActive} giây")
     Slider(
@@ -156,7 +173,17 @@ internal fun SoundControls() {
     )
 }
 
-/** Giữ để nghe tiếng gốc, thả ra là có lại Panoramic Sound. */
+/** Còn mở mục chỉnh âm thanh thì bấm gì nghe thấy ngay. */
+@Composable
+internal fun QuickResponse() {
+    val state = LocalContext.current.appContainer.audioState
+    LifecycleResumeEffect(state) {
+        state.tuning(true)
+        onPauseOrDispose { state.tuning(false) }
+    }
+}
+
+/** Giữ để nghe tiếng gốc ở cùng âm lượng, thả ra là có lại các hiệu ứng. */
 @Composable
 private fun Compare(original: MutableStateFlow<Boolean>) {
     val touch = remember { MutableInteractionSource() }

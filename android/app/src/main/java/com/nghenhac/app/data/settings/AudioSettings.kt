@@ -8,6 +8,7 @@ import com.nghenhac.app.playback.audio.ReplayGainMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -32,11 +33,25 @@ data class AudioPrefs(
     val semitones: Int = 0,
     val spatial: SpatialMode = SpatialMode.AUTO,
     val spatialDepth: Int = 60,
+    /** Để bộ Spatial Audio của máy dựng âm vòm, thay cho [spatial]. */
+    val systemSpatial: Boolean = false,
+    /** Tự cân lại trầm, giữa, cao theo từng bài và bù trầm khi nghe nhỏ. */
+    val smartEq: Boolean = true,
+    /** Các bài to đều nhau. */
+    val leveler: Boolean = true,
+    /** Chỉnh theo số đo của đúng tai nghe đang nối. */
+    val autoEq: Boolean = true,
+    /** Tên thiết bị → tai nghe chọn tay, "" = không dùng cho thiết bị đó. */
+    val phones: Map<String, String> = emptyMap(),
     val crossfadeSeconds: Int = 0,
 ) {
     val speedActive: Float get() = if (bitPerfect) 1f else speed
     val pitchActive: Float get() = if (bitPerfect) 1f else 2.0.pow(semitones / 12.0).toFloat()
-    val spatialActive: SpatialMode get() = if (bitPerfect) SpatialMode.OFF else spatial
+    val spatialActive: SpatialMode get() = if (bitPerfect || systemSpatial) SpatialMode.OFF else spatial
+    val systemSpatialActive: Boolean get() = systemSpatial && !bitPerfect
+    val smartActive: Boolean get() = smartEq && !bitPerfect
+    val levelerActive: Boolean get() = leveler && !bitPerfect
+    val autoEqActive: Boolean get() = autoEq && !bitPerfect
     val crossfadeActive: Int get() = if (bitPerfect) 0 else crossfadeSeconds
 
     /** Bit-perfect là không đụng vào tín hiệu, nên EQ và ReplayGain phải nghỉ. */
@@ -71,6 +86,11 @@ class AudioSettings(context: Context) {
             putInt("semitones", new.semitones)
             putString("spatial", new.spatial.name)
             putInt("spatial_depth", new.spatialDepth)
+            putBoolean("system_spatial", new.systemSpatial)
+            putBoolean("smart_eq", new.smartEq)
+            putBoolean("leveler", new.leveler)
+            putBoolean("auto_eq", new.autoEq)
+            putString("phones", JSONObject(new.phones).toString())
             putInt("crossfade", new.crossfadeSeconds)
         }
     }
@@ -110,6 +130,14 @@ class AudioSettings(context: Context) {
             semitones = store.getInt("semitones", default.semitones).coerceIn(-12, 12),
             spatial = SpatialMode.entries.firstOrNull { it.name == store.getString("spatial", null) } ?: default.spatial,
             spatialDepth = store.getInt("spatial_depth", default.spatialDepth).coerceIn(10, 100),
+            systemSpatial = store.getBoolean("system_spatial", default.systemSpatial),
+            smartEq = store.getBoolean("smart_eq", default.smartEq),
+            leveler = store.getBoolean("leveler", default.leveler),
+            autoEq = store.getBoolean("auto_eq", default.autoEq),
+            phones = runCatching {
+                val all = JSONObject(store.getString("phones", null) ?: "{}")
+                all.keys().asSequence().associateWith { all.getString(it) }
+            }.getOrDefault(emptyMap()),
             crossfadeSeconds = store.getInt("crossfade", default.crossfadeSeconds).coerceIn(0, 12),
         )
     }

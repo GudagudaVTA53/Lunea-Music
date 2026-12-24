@@ -12,11 +12,15 @@ Cài đặt nằm ở **Cài đặt → Âm thanh**. Equalizer mở được c�
 ## Các mục
 | Mục | Cần gì | Tác dụng |
 |---|---|---|
-| Bit-perfect qua DAC USB | Android 10+ và DAC USB. Bit-perfect thật cần Android 14+, máy và DAC có hỗ trợ | Gửi thẳng đúng tần số và số bit của bài. Tự tắt Equalizer, Panoramic Sound và ReplayGain vì các thứ này sửa âm thanh. Mặc định tắt. |
+| Bit-perfect qua DAC USB | Android 10+ và DAC USB. Bit-perfect thật cần Android 14+, máy và DAC có hỗ trợ | Gửi thẳng đúng tần số và số bit của bài. Tự tắt mọi hiệu ứng và ReplayGain vì các thứ này sửa âm thanh. Mặc định tắt. |
 | Hi-Res (float output) | Bật được trên mọi máy, mặc định chỉ bật từ Android 14 | Giữ độ phân giải của bài 24-bit tới bộ trộn, thay vì cắt về 16-bit. |
 | ReplayGain | File có tag ReplayGain hoặc R128 | Các bài to nhỏ khác nhau nghe đều hơn. Không tăng quá đỉnh để khỏi vỡ tiếng. File không có tag thì giữ nguyên. |
+| Smart EQ | Máy nào cũng dùng được | Đo mười dải của từng bài rồi bù nhẹ dải thiếu, giảm dải thừa, tối đa khoảng 4 dB. Nghe nhỏ thì bù thêm trầm. Bật sẵn. |
+| Volume Leveler | Máy nào cũng dùng được | Đưa các bài về độ to gần nhau, tính theo ITU-R BS.1770. Bài đã có ReplayGain đang bật thì nhường ReplayGain. Bật sẵn. |
+| AutoEQ tai nghe | Tai nghe có trong danh sách AutoEq, cần mạng lần đầu | Chỉnh theo số đo của đúng tai nghe đang nối. Tự nhận theo tên thiết bị, chọn tay được. Không chắc là tai nghe nào thì không chỉnh. Bật sẵn. |
 | Equalizer | Máy nào cũng dùng được | 10 dải, 9 kiểu có sẵn, thêm tiếng trầm. App tự tính, không dùng bộ lọc của máy. |
-| Panoramic Sound | Hay nhất khi dùng tai nghe | Bật sẵn ở chế độ Auto: tai nghe dùng Panorama, loa hoặc máy yếu dùng Wide. Thiết bị Bluetooth thì đoán theo tên. Tự chọn được Wide, Panorama hoặc 8D Audio, chỉnh được độ rộng, giữ nút để so với tiếng gốc. Máy có sẵn hiệu ứng riêng như Dolby Atmos thì chỉ nên bật một bên. Dùng số đo tai MIT KEMAR. |
+| Panoramic Sound | Hay nhất khi dùng tai nghe | Bật sẵn ở chế độ Auto: tai nghe dùng Panorama, loa hoặc máy yếu dùng Wide. Thiết bị Bluetooth thì đoán theo tên. Tự chọn được Wide, Panorama hoặc 8D Audio, chỉnh được độ rộng, giữ nút để so với tiếng gốc ở cùng âm lượng. Máy có sẵn hiệu ứng riêng như Dolby Atmos thì chỉ nên bật một bên. Dùng số đo tai MIT KEMAR. |
+| Spatial của máy | Android 13+, máy có Spatial Audio, đang nối tai nghe máy hỗ trợ | Android chỉ dựng âm vòm cho nhạc nhiều kênh, nên app tách nhạc thành 5.1 rồi để máy làm phần còn lại. Dùng thay Panoramic Sound. Nút chỉ hiện khi máy báo dùng được. Chưa thử trên máy thật. |
 | Tốc độ, Pitch | | Từ 0,5 tới 2 lần, từ -12 tới +12 nửa cung. |
 
 Bit-perfect không chạy được với bài có tần số mà DAC không nhận. Khi đó app tự phát theo cách thường.
@@ -43,6 +47,12 @@ Ví dụ "FLAC · 24-bit · 96 kHz", "MP3 · 320 kbps · 44,1 kHz". Bấm vào �
 - Media3 chỉ xuất 16-bit hoặc float, nên `AppAudioOutputProvider` đổi sang 24-bit hoặc 32-bit cho DAC. Giá trị 24-bit đi qua float rồi quay lại vẫn giữ nguyên.
 - Đổi bit-perfect hoặc float phải tạo lại trình phát, nhạc khựng một chút.
 - Chuyển bài liền mạch (gapless): cả hàng chờ nằm trong một trình phát, Media3 tự lo.
+
+- Thứ tự xử lý: Smart EQ, Volume Leveler và AutoEQ (`SmartEngine`) → ReplayGain → Equalizer → Panoramic Sound → Limiter. Bản PC dùng cùng thuật toán.
+- Limiter nhìn trước 3 mili giây, đo cả đỉnh nằm giữa hai mẫu và giữ dưới -1 dB, chừa chỗ cho codec Bluetooth.
+- Tắt hết hiệu ứng thì âm thanh đi thẳng, không qua Limiter. Đang phát mà tắt thì có hiệu lực hoàn toàn từ lần tua hoặc phát lại.
+- Âm lượng thấp hơn bản 1.7.2 khoảng 1 đến 2 dB để giữ nốt gõ không bị ép. Muốn to hơn thì tăng âm lượng máy.
+- Media3 đệm sẵn nửa giây âm thanh đã xử lý. Khi đang mở mục Âm thanh hoặc Equalizer, app hạ xuống khoảng 0,12 giây để bấm là nghe khác ngay. Bluetooth vẫn có độ trễ riêng.
 
 ## Lưu ý
 Bit-perfect chưa được kiểm tra với DAC USB thật.

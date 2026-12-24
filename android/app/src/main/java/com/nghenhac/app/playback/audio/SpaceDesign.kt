@@ -13,7 +13,6 @@ import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -55,7 +54,7 @@ internal class Ears(bytes: ByteArray) {
 }
 
 /** Dựng bộ lọc âm thanh không gian. Cách tính và mọi con số phải giống hệt App/src/core/space/design.ts của bản PC. */
-internal class SpaceDesign private constructor(private val ears: Ears, private val rate: Int) {
+internal class SpaceDesign private constructor(private val ears: Ears, private val rate: Int, private val body: Double) {
     private class Spectrum(val re: DoubleArray, val im: DoubleArray)
 
     private val block = blockOf(rate)
@@ -172,7 +171,7 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
     }
 
     /** Trầm đầy và tiếng cao thoáng hơn, tính bằng dB. */
-    private fun contour(hz: Double, depth: Double) = 9 * depth / (1 + square(hz / 110)) + 4 * depth / (1 + square(6500 / max(hz, 1.0)))
+    private fun contour(hz: Double, depth: Double) = 9 * depth * body / (1 + square(hz / 110)) + 4 * depth * body / (1 + square(6500 / max(hz, 1.0)))
 
     private fun widen(paths: List<DoubleArray>, depth: Double) {
         val tone = minimum { k -> contour(k.toDouble() * rate / n, depth) }
@@ -348,8 +347,7 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
             }
         }
         val weight = bins(size).sumOf { 1.0 / it }
-        val louder = if (mode == SpatialMode.ORBIT) 1.0 else 10.0.pow(4 * depth / 20)
-        return Space(room, near, far, DoubleArray(ANGLES) { ears.lags[it] * amount }, (sqrt(weight / power) * louder).toFloat())
+        return Space(room, near, far, DoubleArray(ANGLES) { ears.lags[it] * amount }, sqrt(weight / power).toFloat())
     }
 
     companion object {
@@ -373,7 +371,8 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
 
         fun blockOf(rate: Int) = if (rate <= 50000) 512 else if (rate <= 100000) 1024 else 2048
 
-        fun build(ears: Ears, rate: Int, mode: SpatialMode, depth: Double) = SpaceDesign(ears, rate).build(mode, depth)
+        /** [body]: phần làm đầy tiếng trầm và tiếng cao, bớt đi khi tai nghe đã có AutoEQ. */
+        fun build(ears: Ears, rate: Int, mode: SpatialMode, depth: Double, body: Double = 1.0) = SpaceDesign(ears, rate, body).build(mode, depth)
 
         private fun square(x: Double) = x * x
     }

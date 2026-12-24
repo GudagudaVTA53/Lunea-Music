@@ -1,5 +1,15 @@
 # Lịch sử cập nhật
 
+## v1.8 (24/12/2026)
+- Âm thanh làm lại cả trên Android và Windows, bật sẵn hết, tiếng ít bị ép hơn hẳn ở các bài to.
+- Smart EQ: tự cân lại trầm, giữa, cao theo từng bài, nghe nhỏ thì bù thêm trầm.
+- Volume Leveler: các bài to đều nhau hơn, không phải chỉnh âm lượng liên tục.
+- AutoEQ tai nghe: tự nhận tai nghe đang nối và chỉnh theo số đo của đúng tai nghe đó. Chọn tay được trong mục Âm thanh.
+- Limiter mới giữ tiếng không vỡ, chừa chỗ cho Bluetooth.
+- Nút giữ để so với tiếng gốc giờ phát hai bên ở cùng âm lượng.
+- Android: đổi hiệu ứng nghe thấy nhanh hơn, không còn trễ nửa giây. Bài kế được nạp sẵn nên qua bài nhanh hơn.
+- Android 13 trở lên: có thêm "Spatial của máy", gửi nhạc 5.1 để máy tự dựng âm vòm. Chỉ hiện khi máy và tai nghe dùng được.
+
 ## v1.7.2 (24/12/2026)
 - Mỗi lần vào app đều tự xem có bản mới và báo ngay, không còn phải chờ sang ngày hôm sau.
 

@@ -45,6 +45,7 @@ import com.nghenhac.app.playback.audio.ONLY_NEAR_BIT_PERFECT
 import com.nghenhac.app.playback.audio.OrbitClock
 import com.nghenhac.app.playback.audio.SpatialEffect
 import com.nghenhac.app.playback.audio.ToneEffect
+import com.nghenhac.app.playback.audio.Tune
 import com.nghenhac.app.playback.audio.isUsb
 import com.nghenhac.app.playback.audio.toSourceInfo
 import com.nghenhac.app.playback.audio.usbDac
@@ -150,7 +151,8 @@ class PlaybackService : MediaSessionService() {
         audioSettings.prefs
             .onEach { prefs ->
                 // Hai mục này chốt lúc tạo trình phát nên phải tạo lại, nhạc chỉ khựng một chút.
-                val rebuild = prefs.bitPerfect != applied.bitPerfect || prefs.floatActive != applied.floatActive
+                val rebuild = prefs.bitPerfect != applied.bitPerfect || prefs.floatActive != applied.floatActive ||
+                    prefs.systemSpatialActive != applied.systemSpatialActive
                 applied = prefs
                 if (rebuild) replacePlayer()
                 listOfNotNull(player, crossfade.tailPlayer).forEach { it.playbackParameters = prefs.playbackParameters }
@@ -197,6 +199,8 @@ class PlaybackService : MediaSessionService() {
         val prefs = audioSettings.prefs.value
         val state = appContainer.audioState
         val auto = appContainer.autoSpatial
+        val phones = appContainer.phoneTuner
+        val curve = { if (audioSettings.prefs.value.autoEqActive) phones.state.value.curve?.bands.orEmpty() else emptyList() }
         val renderers = object : DefaultRenderersFactory(this) {
             override fun buildAudioSink(
                 context: Context,
@@ -217,9 +221,19 @@ class PlaybackService : MediaSessionService() {
                     sink = sink,
                     meter = { appContainer.musicMeter.takeIf { live.get() } },
                     mode = { audioSettings.prefs.value.replayGainActive },
-                    tone = ToneEffect { audioSettings.prefs.value },
-                    spatial = SpatialEffect(clock, { ears }, builder, { audioSettings.prefs.value }, { auto.mode.value }, { state.original.value }) { state.spatial.value = it },
+                    tone = ToneEffect { audioSettings.prefs.value.let { if (state.original.value && it.eqOn) it.copy(eqOn = false) else it } },
+                    spatial = SpatialEffect(
+                        clock, { ears }, builder, { audioSettings.prefs.value }, { auto.mode.value }, { state.original.value },
+                        body = { if (curve().isEmpty()) 1.0 else WITH_CURVE },
+                    ) { state.spatial.value = it },
+                    tune = {
+                        val now = audioSettings.prefs.value
+                        Tune(smart = now.smartActive, level = now.levelerActive, phones = curve(), quiet = phones.quiet)
+                    },
+                    memory = appContainer.songMemory,
+                    original = { state.original.value },
                     untouched = { prefs.bitPerfect },
+                    surround = { if (prefs.systemSpatialActive) audioSettings.prefs.value.spatialDepth / 100f else null },
                 )
             }
         }.setEnableAudioFloatOutput(prefs.floatActive).setEnableAudioOutputPlaybackParameters(prefs.floatActive)
@@ -231,6 +245,8 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK) // giữ CPU và Wi-Fi chạy khi tắt màn hình
             .setMediaSourceFactory(DefaultMediaSourceFactory(AppDataSourceFactory(this) { appContainer.youTubeStreams }))
             .build()
+        // Nạp sẵn đầu bài kế, bấm qua bài là phát ngay.
+        new.preloadConfiguration = ExoPlayer.PreloadConfiguration(PRELOAD_US)
         if (prefs.bitPerfect && ONLY_NEAR_BIT_PERFECT) new.setPreferredAudioDevice(usbDac(this))
         if (audioSession != C.AUDIO_SESSION_ID_UNSET) new.audioSessionId = audioSession
         new.playbackParameters = prefs.playbackParameters
@@ -597,6 +613,10 @@ class PlaybackService : MediaSessionService() {
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
             .build()
 
+        /** Đường AutoEQ đã lo tiếng trầm rồi, Panoramic Sound bớt lại cho khỏi ù. */
+        const val WITH_CURVE = 0.4
+
+        const val PRELOAD_US = 10_000_000L
         const val HISTORY_MS = 5_000L
         const val LOWERED_VOLUME = 0.25f
         const val RESUME_DELAY_MS = 1_500L

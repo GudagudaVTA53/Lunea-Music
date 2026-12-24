@@ -26,6 +26,14 @@ class AutoSpatial(context: Context, private val state: AudioState, scope: Corout
     private val _mode = MutableStateFlow(SpatialMode.WIDE)
     val mode: StateFlow<SpatialMode> = _mode.asStateFlow()
 
+    private val _device = MutableStateFlow<AudioDeviceInfo?>(null)
+    val device: StateFlow<AudioDeviceInfo?> = _device.asStateFlow()
+
+    private val _headphone = MutableStateFlow("")
+
+    /** Tên tai nghe đang nối, trống = loa. */
+    val headphone: StateFlow<String> = _headphone.asStateFlow()
+
     init {
         refresh()
         audio?.registerAudioDeviceCallback(
@@ -41,6 +49,8 @@ class AutoSpatial(context: Context, private val state: AudioState, scope: Corout
 
     private fun refresh() {
         val device = state.output.value?.device ?: expected()
+        _device.value = device
+        _headphone.value = device?.takeIf { it.type in HEADPHONES }?.productName?.toString().orEmpty()
         _mode.value = if (device == null) SpatialMode.WIDE else bestFor(device.type, device.productName?.toString().orEmpty(), strong)
     }
 
@@ -55,7 +65,7 @@ class AutoSpatial(context: Context, private val state: AudioState, scope: Corout
     }.getOrNull()
 
     companion object {
-        private val MUSIC = AudioAttributes.Builder()
+        internal val MUSIC = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()

@@ -26,7 +26,8 @@ App nghe nhạc miễn phí, mã nguồn mở cho Android và Windows, làm cho 
 
 - Phát nhạc trong máy và YouTube Music, nghe nền
 - Lời chạy theo nhạc, có phiên âm và Vietsub bằng AI
-- Panoramic Sound cho tai nghe, Equalizer 10 dải, Crossfade, chỉnh tốc độ và Pitch
+- Smart EQ, Volume Leveler, Panoramic Sound và AutoEQ theo đúng tai nghe đang dùng
+- Equalizer 10 dải, Crossfade, chỉnh tốc độ và Pitch
 - Tải nhạc và video từ YouTube
 - Nhờ AI xếp nhạc thành playlist, file nhạc giữ nguyên chỗ
 - Tự tìm ảnh bìa, thông tin bài và lời, sửa được bằng tay
@@ -81,6 +82,7 @@ Lunéa dùng giấy phép [GPL-3.0](LICENSE). Mã nguồn trong kho này là c�
 
 - Phần YouTube dựa theo [Metrolist](https://github.com/MetrolistGroup/Metrolist) và [InnerTubeX](https://github.com/MetrolistGroup/innertubex), GPL-3.0 ([chi tiết](docs/giay-phep/metrolist.md)).
 - Panoramic Sound dùng số đo tai [MIT KEMAR](https://sound.media.mit.edu/resources/KEMAR.html) của Bill Gardner và Keith Martin, MIT Media Lab, 1994 ([chi tiết](docs/giay-phep/mit-kemar.txt)).
+- AutoEQ tai nghe dùng số liệu của [AutoEq](https://github.com/jaakkopasanen/AutoEq) của Jaakko Pasanen, giấy phép MIT ([chi tiết](docs/giay-phep/autoeq.txt)). App tải danh sách tai nghe từ GitHub, tên tai nghe được so ngay trên máy.
 - Nén MP3 bằng [jump3r](https://codeberg.org/sciss/jump3r). Font [Be Vietnam Pro](https://github.com/google/fonts/tree/main/ofl/bevietnampro), [Nunito](https://github.com/google/fonts/tree/main/ofl/nunito), [M PLUS Rounded 1c](https://github.com/google/fonts/tree/main/ofl/mplusrounded1c).
 - Nhân vật Femme thuộc bản quyền của nhà làm game Drunken Goddess Reflux ([nguồn ảnh](docs/nguon-anh.md)).
 

@@ -84,6 +84,27 @@ class AudioState {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var current: AudioTrack? = null
+    private var tuning = 0
+
+    /**
+     * Đang mở mục chỉnh âm thanh thì đệm ít lại, bấm là nghe khác ngay. Đóng mục đó thì đệm nhiều như cũ cho đỡ tốn pin.
+     * Gọi từ luồng giao diện.
+     */
+    fun tuning(on: Boolean) {
+        tuning += if (on) 1 else -1
+        fitBuffer()
+    }
+
+    private fun fitBuffer() {
+        val track = current ?: return
+        if (_output.value?.exact == true) return
+        runCatching {
+            val full = track.bufferCapacityInFrames
+            val least = AudioTrack.getMinBufferSize(track.sampleRate, track.channelConfiguration, track.audioFormat) /
+                (Pcm.bytes(track.audioFormat) * track.channelCount)
+            track.bufferSizeInFrames = if (tuning > 0) maxOf(least, (track.sampleRate * QUICK_SECONDS).toInt()).coerceAtMost(full) else full
+        }
+    }
 
     internal fun setSource(info: SourceInfo?) {
         _source.value = info
@@ -99,6 +120,7 @@ class AudioState {
         mainHandler.post {
             current = track
             _output.value = OutputInfo(bits, sampleRate, exact, deviceOf(track))
+            if (tuning > 0) fitBuffer()
         }
         // Đổi loa, tai nghe giữa chừng thì cập nhật theo.
         runCatching {
@@ -109,6 +131,10 @@ class AudioState {
                 mainHandler,
             )
         }
+    }
+
+    private companion object {
+        const val QUICK_SECONDS = 0.12
     }
 
     private fun deviceOf(track: AudioTrack?): AudioDeviceInfo? = runCatching { track?.routedDevice }.getOrNull()

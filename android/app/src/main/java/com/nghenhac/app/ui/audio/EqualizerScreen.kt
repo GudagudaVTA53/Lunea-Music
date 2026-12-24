@@ -46,6 +46,7 @@ fun EqualizerScreen(onClose: () -> Unit) {
     val prefs by settings.prefs.collectAsStateWithLifecycle()
     var confirming by remember { mutableStateOf(false) }
     BackHandler(onBack = onClose)
+    QuickResponse()
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState())) {
