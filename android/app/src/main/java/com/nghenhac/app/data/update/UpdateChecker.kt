@@ -42,16 +42,18 @@ class UpdateChecker(
         if (!value) _notice.value = null
     }
 
-    /** Gọi mỗi lần mở app. Mỗi ngày hỏi nhiều nhất một lần, lỗi mạng thì im lặng. */
+    @Volatile
+    private var checkedAt = 0L
+
+    /** Lần nào vào app cũng hỏi, trừ khi vừa hỏi xong. Lỗi mạng thì im lặng. */
     fun checkIfDue() {
         if (!_enabled.value) return
-        val since = now() - prefs.getLong(KEY_CHECKED_AT, 0L)
-        if (since in 0 until DAY_MS) return
+        if (now() - checkedAt in 0 until GAP_MS) return
         if (!checking.tryLock()) return
         scope.launch {
             try {
                 val latest = latest()
-                prefs.edit { putLong(KEY_CHECKED_AT, now()) }
+                checkedAt = now()
                 if (latest != null && _enabled.value && !isPostponed(latest)) _notice.value = latest
             } catch (_: IOException) {
                 // Lần mở app sau hỏi lại.
@@ -64,7 +66,7 @@ class UpdateChecker(
     /** Người dùng tự bấm kiểm tra. Có bản mới thì báo, kể cả bản vừa hẹn để sau. */
     suspend fun check(): Outcome = try {
         val latest = latest()
-        prefs.edit { putLong(KEY_CHECKED_AT, now()) }
+        checkedAt = now()
         _notice.value = latest
         if (latest == null) Outcome.UP_TO_DATE else Outcome.NEW_VERSION
     } catch (_: IOException) {
@@ -95,10 +97,9 @@ class UpdateChecker(
 
     companion object {
         private const val RELEASES = "https://github.com/GudagudaVTA53/Lunea-Music/releases"
-        private const val DAY_MS = 24 * 60 * 60 * 1000L
-        private const val REMIND_MS = 3 * DAY_MS
+        private const val GAP_MS = 60 * 1000L
+        private const val REMIND_MS = 3 * 24 * 60 * 60 * 1000L
         private const val KEY_ENABLED = "enabled"
-        private const val KEY_CHECKED_AT = "checked_at"
         private const val KEY_POSTPONED = "postponed"
         private const val KEY_POSTPONED_AT = "postponed_at"
 

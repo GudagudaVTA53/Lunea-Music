@@ -1,5 +1,8 @@
 # Lịch sử cập nhật
 
+## v1.7.2 (24/12/2026)
+- Mỗi lần vào app đều tự xem có bản mới và báo ngay, không còn phải chờ sang ngày hôm sau.
+
 ## v1.7.1 (24/12/2026)
 - Panoramic Sound nghe rõ khác hẳn khi bật: Panorama và Wide rộng hơn, trầm dày hơn, tiếng cao thoáng hơn.
 - Nút giữ để so Panoramic Sound với tiếng gốc.
