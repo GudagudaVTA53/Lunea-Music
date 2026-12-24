@@ -14,7 +14,9 @@ import kotlin.math.sin
  * Nốt gõ ngắn thì nhả nhanh, đoạn to kéo dài thì giữ đều để tiếng không phập phồng.
  * Phải giống App/src/core/space/limiter.ts của bản PC.
  */
-internal class Limiter(rate: Int) {
+internal class Limiter(rate: Int, private val ceiling: Double = CEILING, private val near: Double = NEAR) {
+    /** Cho qua hết, chỉ giữ độ trễ. */
+    var open = false
     private val size = (rate * 0.003).roundToInt()
     private val wait = size + LAG
     private val left = FloatArray(wait)
@@ -57,7 +59,7 @@ internal class Limiter(rate: Int) {
     fun step(data: FloatArray, i: Int) {
         val wrap = size + 1
         val peak = peak(data[i].toDouble(), data[i + 1].toDouble())
-        val need = if (peak > CEILING) CEILING / peak else 1.0
+        val need = if (peak > ceiling && !open) ceiling / peak else 1.0
         while (count > 0 && lows[(head + count - 1) % wrap] >= need) count--
         val tail = (head + count) % wrap
         lows[tail] = need
@@ -69,7 +71,7 @@ internal class Limiter(rate: Int) {
         }
         clock++
         val low = lows[head]
-        slow += (low - slow) * (if (low < slow) sink else rise)
+        slow = if (open) 1.0 else slow + (low - slow) * (if (low < slow) sink else rise)
         val goal = min(low, slow)
         held = if (goal < held) goal else held + (goal - held) * quick
         if (held > 0.999999) held = 1.0
@@ -95,7 +97,7 @@ internal class Limiter(rate: Int) {
         past[at + TAPS * 2] = r
         past[at + TAPS * 3] = r
         var top = max(abs(l), abs(r))
-        if (top > NEAR) loud = TAPS
+        if (top > near) loud = TAPS
         if (loud == 0) return top
         loud--
         for (phase in PHASES) {

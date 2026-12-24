@@ -1,5 +1,9 @@
 # Lịch sử cập nhật
 
+## v1.9 (25/12/2026)
+- Punch: trầm sâu hơn, nhịp chắc hơn, giọng hát rõ ở giữa và nhạc to hơn. Bật sẵn, tắt được trong mục Âm thanh, có cả trên Android và Windows.
+- Panorama và Wide vẫn rộng như cũ nhưng giọng hát không còn bị lùi ra sau.
+
 ## v1.8 (24/12/2026)
 - Âm thanh làm lại cả trên Android và Windows, bật sẵn hết, tiếng ít bị ép hơn hẳn ở các bài to.
 - Smart EQ: tự cân lại trầm, giữa, cao theo từng bài, nghe nhỏ thì bù thêm trầm.

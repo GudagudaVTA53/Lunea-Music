@@ -15,6 +15,7 @@ Cài đặt nằm ở **Cài đặt → Âm thanh**. Equalizer mở được c�
 | Bit-perfect qua DAC USB | Android 10+ và DAC USB. Bit-perfect thật cần Android 14+, máy và DAC có hỗ trợ | Gửi thẳng đúng tần số và số bit của bài. Tự tắt mọi hiệu ứng và ReplayGain vì các thứ này sửa âm thanh. Mặc định tắt. |
 | Hi-Res (float output) | Bật được trên mọi máy, mặc định chỉ bật từ Android 14 | Giữ độ phân giải của bài 24-bit tới bộ trộn, thay vì cắt về 16-bit. |
 | ReplayGain | File có tag ReplayGain hoặc R128 | Các bài to nhỏ khác nhau nghe đều hơn. Không tăng quá đỉnh để khỏi vỡ tiếng. File không có tag thì giữ nguyên. |
+| Punch | Máy nào cũng dùng được | Trầm và nhịp mạnh hơn, giọng hát rõ hơn ở giữa, nhạc to hơn khoảng 1 dB. Tiếng trầm có Limiter riêng nên cú trống không kéo giọng hát xuống. Bật sẵn. |
 | Smart EQ | Máy nào cũng dùng được | Đo mười dải của từng bài rồi bù nhẹ dải thiếu, giảm dải thừa, tối đa khoảng 4 dB. Nghe nhỏ thì bù thêm trầm. Bật sẵn. |
 | Volume Leveler | Máy nào cũng dùng được | Đưa các bài về độ to gần nhau, tính theo ITU-R BS.1770. Bài đã có ReplayGain đang bật thì nhường ReplayGain. Bật sẵn. |
 | AutoEQ tai nghe | Tai nghe có trong danh sách AutoEq, cần mạng lần đầu | Chỉnh theo số đo của đúng tai nghe đang nối. Tự nhận theo tên thiết bị, chọn tay được. Không chắc là tai nghe nào thì không chỉnh. Bật sẵn. |
@@ -48,10 +49,10 @@ Ví dụ "FLAC · 24-bit · 96 kHz", "MP3 · 320 kbps · 44,1 kHz". Bấm vào �
 - Đổi bit-perfect hoặc float phải tạo lại trình phát, nhạc khựng một chút.
 - Chuyển bài liền mạch (gapless): cả hàng chờ nằm trong một trình phát, Media3 tự lo.
 
-- Thứ tự xử lý: Smart EQ, Volume Leveler và AutoEQ (`SmartEngine`) → ReplayGain → Equalizer → Panoramic Sound → Limiter. Bản PC dùng cùng thuật toán.
+- Thứ tự xử lý: Smart EQ, Volume Leveler và AutoEQ (`SmartEngine`) → ReplayGain → Equalizer → Panoramic Sound → Punch → Limiter. Bản PC dùng cùng thuật toán.
 - Limiter nhìn trước 3 mili giây, đo cả đỉnh nằm giữa hai mẫu và giữ dưới -1 dB, chừa chỗ cho codec Bluetooth.
 - Tắt hết hiệu ứng thì âm thanh đi thẳng, không qua Limiter. Đang phát mà tắt thì có hiệu lực hoàn toàn từ lần tua hoặc phát lại.
-- Âm lượng thấp hơn bản 1.7.2 khoảng 1 đến 2 dB để giữ nốt gõ không bị ép. Muốn to hơn thì tăng âm lượng máy.
+- Punch đánh đổi một phần dải động lấy độ to. Muốn tiếng ít bị ép nhất thì tắt Punch.
 - Media3 đệm sẵn nửa giây âm thanh đã xử lý. Khi đang mở mục Âm thanh hoặc Equalizer, app hạ xuống khoảng 0,12 giây để bấm là nghe khác ngay. Bluetooth vẫn có độ trễ riêng.
 
 ## Lưu ý

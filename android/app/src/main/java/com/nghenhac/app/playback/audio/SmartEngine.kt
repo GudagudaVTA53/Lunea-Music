@@ -15,13 +15,15 @@ import kotlin.math.sqrt
 internal data class Tune(
     val smart: Boolean = false,
     val level: Boolean = false,
+    /** Bật [Punch], bộ này nằm sau Panoramic Sound. */
+    val punch: Boolean = false,
     val phones: List<Band> = emptyList(),
     /** Nút âm lượng đang thấp hơn mức nghe thường bao nhiêu dB. */
     val quiet: Double = 0.0,
     /** Mức (dB) để phát tiếng gốc khi đang giữ nút so, null = tiếng đã xử lý. */
     val original: Double? = null,
 ) {
-    val active: Boolean get() = smart || level || phones.isNotEmpty()
+    val active: Boolean get() = smart || level || punch || phones.isNotEmpty()
 }
 
 /** Những gì đã nghe được từ một bài: độ to, cân bằng các dải, số phần mười giây đã nghe. */

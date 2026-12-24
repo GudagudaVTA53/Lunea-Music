@@ -26,7 +26,7 @@ App nghe nhạc miễn phí, mã nguồn mở cho Android và Windows, làm cho 
 
 - Phát nhạc trong máy và YouTube Music, nghe nền
 - Lời chạy theo nhạc, có phiên âm và Vietsub bằng AI
-- Smart EQ, Volume Leveler, Panoramic Sound và AutoEQ theo đúng tai nghe đang dùng
+- Punch, Smart EQ, Volume Leveler, Panoramic Sound và AutoEQ theo đúng tai nghe đang dùng
 - Equalizer 10 dải, Crossfade, chỉnh tốc độ và Pitch
 - Tải nhạc và video từ YouTube
 - Nhờ AI xếp nhạc thành playlist, file nhạc giữ nguyên chỗ

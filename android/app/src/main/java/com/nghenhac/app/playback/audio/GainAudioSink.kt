@@ -56,6 +56,7 @@ internal class GainAudioSink(
     /** Dãy xử lý hai kênh, dựng lại khi đổi tần số mẫu. */
     private class Chain(val rate: Int) {
         val smart = SmartEngine(rate)
+        val punch = Punch(rate)
         val limiter = Limiter(rate)
         val heard = Loudness(rate)
         var match: Double? = null
@@ -162,6 +163,7 @@ internal class GainAudioSink(
                 chain.match = if (before > 1e-9 && after > 1e-9) min(6.0, 10 * log10(after / before)) else 0.0
             }
             chain.heard.hold = plain
+            chain.punch.use(wish.punch && !plain)
             chain.smart.use(wish.copy(original = chain.match))
             chain.smart.process(samples, frames)
         }
@@ -170,6 +172,7 @@ internal class GainAudioSink(
         if (chain != null) {
             spatial.process(samples, frames, sampleRate)
             for (i in 0 until frames) {
+                chain.punch.step(samples, i * 2)
                 chain.limiter.step(samples, i * 2)
                 chain.heard.step(samples[i * 2].toDouble(), samples[i * 2 + 1].toDouble())
             }
@@ -189,6 +192,7 @@ internal class GainAudioSink(
         tone.reset()
         spatial.reset()
         chain?.let {
+            it.punch.reset()
             it.limiter.reset()
             // Đã tắt hết thì thôi đi qua dãy này, trả lại đúng từng mẫu.
             if (!it.smart.busy && !tune().active && !spatial.active) {

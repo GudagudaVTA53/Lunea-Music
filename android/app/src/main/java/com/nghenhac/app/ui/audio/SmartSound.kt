@@ -30,7 +30,7 @@ import com.nghenhac.app.data.audio.PhoneModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-/** Smart EQ, Volume Leveler và AutoEQ tai nghe. */
+/** Punch, Smart EQ, Volume Leveler và AutoEQ tai nghe. */
 @Composable
 internal fun SmartSoundRows() {
     val container = LocalContext.current.appContainer
@@ -40,6 +40,7 @@ internal fun SmartSoundRows() {
     var picking by remember { mutableStateOf(false) }
     val open = !prefs.bitPerfect
 
+    SwitchRow("Punch", prefs.punchActive, open) { on -> settings.update { it.copy(punch = on) } }
     SwitchRow("Smart EQ", prefs.smartActive, open) { on -> settings.update { it.copy(smartEq = on) } }
     SwitchRow("Volume Leveler", prefs.levelerActive, open) { on -> settings.update { it.copy(leveler = on) } }
     SwitchRow("AutoEQ tai nghe", prefs.autoEqActive, open) { on -> settings.update { it.copy(autoEq = on) } }

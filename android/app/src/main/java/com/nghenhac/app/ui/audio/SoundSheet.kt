@@ -157,9 +157,9 @@ internal fun SoundControls() {
     }
     SmartSoundRows()
     val curve by LocalContext.current.appContainer.phoneTuner.state.collectAsStateWithLifecycle()
-    val changed = prefs.spatialActive != SpatialMode.OFF || prefs.smartActive || prefs.levelerActive || prefs.eqActive || curve.curve != null
+    val changed = prefs.spatialActive != SpatialMode.OFF || prefs.smartActive || prefs.levelerActive || prefs.punchActive || prefs.eqActive || curve.curve != null
     if (open && changed && !prefs.systemSpatialActive) Compare(LocalContext.current.appContainer.audioState.original)
-    if (open) SystemEffect { settings.update { it.copy(spatial = SpatialMode.OFF, systemSpatial = false, smartEq = false, leveler = false) } }
+    if (open) SystemEffect { settings.update { it.copy(spatial = SpatialMode.OFF, systemSpatial = false, smartEq = false, leveler = false, punch = false) } }
 
     Heading("Crossfade", if (prefs.crossfadeActive == 0) "Tắt" else "${prefs.crossfadeActive} giây")
     Slider(

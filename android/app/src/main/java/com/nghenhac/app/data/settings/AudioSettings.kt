@@ -39,6 +39,8 @@ data class AudioPrefs(
     val smartEq: Boolean = true,
     /** Các bài to đều nhau. */
     val leveler: Boolean = true,
+    /** Trầm và nhịp mạnh hơn, giọng hát rõ hơn, to hơn. */
+    val punch: Boolean = true,
     /** Chỉnh theo số đo của đúng tai nghe đang nối. */
     val autoEq: Boolean = true,
     /** Tên thiết bị → tai nghe chọn tay, "" = không dùng cho thiết bị đó. */
@@ -51,6 +53,7 @@ data class AudioPrefs(
     val systemSpatialActive: Boolean get() = systemSpatial && !bitPerfect
     val smartActive: Boolean get() = smartEq && !bitPerfect
     val levelerActive: Boolean get() = leveler && !bitPerfect
+    val punchActive: Boolean get() = punch && !bitPerfect
     val autoEqActive: Boolean get() = autoEq && !bitPerfect
     val crossfadeActive: Int get() = if (bitPerfect) 0 else crossfadeSeconds
 
@@ -89,6 +92,7 @@ class AudioSettings(context: Context) {
             putBoolean("system_spatial", new.systemSpatial)
             putBoolean("smart_eq", new.smartEq)
             putBoolean("leveler", new.leveler)
+            putBoolean("punch", new.punch)
             putBoolean("auto_eq", new.autoEq)
             putString("phones", JSONObject(new.phones).toString())
             putInt("crossfade", new.crossfadeSeconds)
@@ -133,6 +137,7 @@ class AudioSettings(context: Context) {
             systemSpatial = store.getBoolean("system_spatial", default.systemSpatial),
             smartEq = store.getBoolean("smart_eq", default.smartEq),
             leveler = store.getBoolean("leveler", default.leveler),
+            punch = store.getBoolean("punch", default.punch),
             autoEq = store.getBoolean("auto_eq", default.autoEq),
             phones = runCatching {
                 val all = JSONObject(store.getString("phones", null) ?: "{}")

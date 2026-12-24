@@ -228,7 +228,7 @@ class PlaybackService : MediaSessionService() {
                     ) { state.spatial.value = it },
                     tune = {
                         val now = audioSettings.prefs.value
-                        Tune(smart = now.smartActive, level = now.levelerActive, phones = curve(), quiet = phones.quiet)
+                        Tune(smart = now.smartActive, level = now.levelerActive, punch = now.punchActive, phones = curve(), quiet = phones.quiet)
                     },
                     memory = appContainer.songMemory,
                     original = { state.original.value },
