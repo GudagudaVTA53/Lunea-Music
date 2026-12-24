@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.audiofx.AudioEffect
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -106,6 +107,8 @@ class PlaybackService : MediaSessionService() {
 
         audioSettings = appContainer.audioSettings
         audioSession = getSystemService(AudioManager::class.java)?.generateAudioSessionId()?.takeIf { it > 0 } ?: C.AUDIO_SESSION_ID_UNSET
+        appContainer.audioState.session = audioSession
+        tellSystemEffects(AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION)
         deck = createDeck()
         crossfade = Crossfade(
             scope = serviceScope,
@@ -215,7 +218,7 @@ class PlaybackService : MediaSessionService() {
                     meter = { appContainer.musicMeter.takeIf { live.get() } },
                     mode = { audioSettings.prefs.value.replayGainActive },
                     tone = ToneEffect { audioSettings.prefs.value },
-                    spatial = SpatialEffect(clock, { ears }, builder, { audioSettings.prefs.value }, { auto.mode.value }),
+                    spatial = SpatialEffect(clock, { ears }, builder, { audioSettings.prefs.value }, { auto.mode.value }, { state.original.value }) { state.spatial.value = it },
                     untouched = { prefs.bitPerfect },
                 )
             }
@@ -376,7 +379,20 @@ class PlaybackService : MediaSessionService() {
         pauseAllPlayersAndStopSelf()
     }
 
+    /** Báo cho hiệu ứng âm thanh của máy biết phiên phát nhạc của app. */
+    private fun tellSystemEffects(action: String) {
+        if (audioSession == C.AUDIO_SESSION_ID_UNSET) return
+        sendBroadcast(
+            Intent(action)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSession)
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, packageName)
+                .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC),
+        )
+    }
+
     override fun onDestroy() {
+        tellSystemEffects(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
+        appContainer.audioState.session = 0
         // Service tắt thì hàng chờ cũng mất: đưa widget về trạng thái chưa phát.
         PlayerWidget.update(this, WidgetState(), artwork = null)
         mainHandler.removeCallbacks(resumeAfterCall)

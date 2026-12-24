@@ -1,5 +1,10 @@
 # Lịch sử cập nhật
 
+## v1.7.1 (24/12/2026)
+- Panoramic Sound nghe rõ khác hẳn khi bật: Panorama và Wide rộng hơn, trầm dày hơn, tiếng cao thoáng hơn.
+- Nút giữ để so Panoramic Sound với tiếng gốc.
+- Android: hiện chế độ Panoramic Sound đang chạy, có nút chuyển sang hiệu ứng của máy như Dolby Atmos.
+
 ## v1.7 (22/12/2026)
 - Sửa lỗi Vietsub đôi khi mất hết dấu: bản thiếu dấu được dịch lại, bản đã lưu cũng tự sửa.
 - Vietsub mềm và giàu chất thơ hơn.

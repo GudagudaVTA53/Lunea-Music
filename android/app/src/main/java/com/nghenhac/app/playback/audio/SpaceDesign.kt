@@ -13,6 +13,7 @@ import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -152,22 +153,43 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
         }
     }
 
-    private fun widen(paths: List<DoubleArray>, depth: Double) {
-        val step = pole(200.0)
-        var low = 0.0
-        for (i in 0 until block) {
-            val hit = if (i == 0) 1.0 else 0.0
-            low += (hit - low) * step
-            val side = low + (hit - low) * (1 + 1.2 * depth)
-            paths[0][i] = (hit + side) / 2
-            paths[3][i] = paths[0][i]
-            paths[1][i] = (hit - side) / 2
-            paths[2][i] = paths[1][i]
+    /** Tăng phần khác nhau giữa hai kênh từ tần số hz trở lên, tiếng trầm và giọng hát ở giữa giữ nguyên. */
+    private fun spread(paths: List<DoubleArray>, hz: Double, gain: Double) {
+        val step = pole(hz)
+        for (e in 0 until 2) {
+            val a = paths[e]
+            val b = paths[2 + e]
+            var low = 0.0
+            for (i in a.indices) {
+                val mid = (a[i] + b[i]) / 2
+                val side = (a[i] - b[i]) / 2
+                low += (side - low) * step
+                val wide = low + (side - low) * gain
+                a[i] = mid + wide
+                b[i] = mid - wide
+            }
         }
     }
 
+    /** Trầm đầy và tiếng cao thoáng hơn, tính bằng dB. */
+    private fun contour(hz: Double, depth: Double) = 9 * depth / (1 + square(hz / 110)) + 4 * depth / (1 + square(6500 / max(hz, 1.0)))
+
+    private fun widen(paths: List<DoubleArray>, depth: Double) {
+        val tone = minimum { k -> contour(k.toDouble() * rate / n, depth) }
+        // Hai loa nhận phần dội ngược dấu nhau: nghe rộng ra, trộn về một loa thì tự triệt tiêu.
+        val air = DoubleArray(paths[0].size)
+        for ((seconds, gain) in AIR) lay(tone, seconds, gain * depth, air, 7000.0)
+        for (i in air.indices) {
+            paths[0][i] = tone[i] + air[i]
+            paths[1][i] = -air[i]
+            paths[2][i] = air[i]
+            paths[3][i] = tone[i] - air[i]
+        }
+        spread(paths, 220.0, 1 + 1.8 * depth)
+    }
+
     private fun surround(paths: List<DoubleArray>, depth: Double) {
-        val (near, far) = source(-(45 + 25 * depth), 0.5 + 0.5 * depth)
+        val (near, far) = source(-(50 + 35 * depth), 0.6 + 0.4 * depth)
         val a = wave(near)
         val b = wave(far)
         val total = DoubleArray(half + 2)
@@ -180,8 +202,7 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
             minimum { k ->
                 val from = max(0, floor(k * 0.84).toInt())
                 val to = min(half, ceil(k * 1.19).toInt())
-                val bass = 3 * depth / (1 + square(k.toDouble() * rate / n / 140))
-                bass + (-10 * log10((total[to + 1] - total[from]) / (to - from + 1) + 1e-9)).coerceIn(-12.0, 12.0)
+                contour(k.toDouble() * rate / n, depth) + (-10 * log10((total[to + 1] - total[from]) / (to - from + 1) + 1e-9)).coerceIn(-12.0, 12.0)
             },
         )
         for ((ear, targets) in listOf(a to listOf(0, 3), b to listOf(1, 2))) {
@@ -190,6 +211,7 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
             fft.run(re, im, true)
             for (t in targets) lay(re, 0.0, 1.0, paths[t])
         }
+        spread(paths, 250.0, 1 + 1.3 * depth)
         for ((seconds, azimuth, gain) in EARLY) {
             val (left, right) = source(azimuth, 1.0)
             val level = gain * depth
@@ -199,7 +221,7 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
             lay(left, seconds * 1.07, level, paths[3], 7000.0)
         }
         val (back, over) = source(-115.0, 1.0)
-        val wrap = 0.3 * depth
+        val wrap = 0.5 * depth
         for ((ir, target, gain) in listOf(
             Triple(back, 0, wrap), Triple(over, 1, wrap), Triple(back, 2, -wrap), Triple(over, 3, -wrap),
             Triple(over, 0, -wrap), Triple(back, 1, -wrap), Triple(over, 2, wrap), Triple(back, 3, wrap),
@@ -326,7 +348,8 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
             }
         }
         val weight = bins(size).sumOf { 1.0 / it }
-        return Space(room, near, far, DoubleArray(ANGLES) { ears.lags[it] * amount }, sqrt(weight / power).toFloat())
+        val louder = if (mode == SpatialMode.ORBIT) 1.0 else 10.0.pow(4 * depth / 20)
+        return Space(room, near, far, DoubleArray(ANGLES) { ears.lags[it] * amount }, (sqrt(weight / power) * louder).toFloat())
     }
 
     companion object {
@@ -338,6 +361,7 @@ internal class SpaceDesign private constructor(private val ears: Ears, private v
         const val TOP = 22050.0
         const val TAIL_SECONDS = 0.32
         private const val FALL_SECONDS = 0.36
+        private val AIR = listOf(0.0031 to 0.5, 0.0047 to -0.42, 0.0068 to 0.36, 0.0089 to -0.3)
         private val EARLY = listOf(
             Triple(0.0083, -66.0, 0.36),
             Triple(0.0121, 72.0, 0.3),

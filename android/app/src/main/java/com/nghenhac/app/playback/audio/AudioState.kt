@@ -8,6 +8,7 @@ import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
+import com.nghenhac.app.data.settings.SpatialMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +72,15 @@ class AudioState {
 
     private val _output = MutableStateFlow<OutputInfo?>(null)
     val output: StateFlow<OutputInfo?> = _output.asStateFlow()
+
+    /** Chế độ Panoramic Sound đang thật sự áp lên nhạc, do luồng phát báo ra. */
+    val spatial = MutableStateFlow(SpatialMode.OFF)
+
+    /** Đang giữ nút nghe tiếng gốc để so. */
+    val original = MutableStateFlow(false)
+
+    /** Số phiên âm thanh, để mở đúng bảng hiệu ứng của máy. */
+    @Volatile var session = 0
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var current: AudioTrack? = null

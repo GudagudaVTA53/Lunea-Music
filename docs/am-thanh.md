@@ -16,7 +16,7 @@ Cài đặt nằm ở **Cài đặt → Âm thanh**. Equalizer mở được c�
 | Hi-Res (float output) | Bật được trên mọi máy, mặc định chỉ bật từ Android 14 | Giữ độ phân giải của bài 24-bit tới bộ trộn, thay vì cắt về 16-bit. |
 | ReplayGain | File có tag ReplayGain hoặc R128 | Các bài to nhỏ khác nhau nghe đều hơn. Không tăng quá đỉnh để khỏi vỡ tiếng. File không có tag thì giữ nguyên. |
 | Equalizer | Máy nào cũng dùng được | 10 dải, 9 kiểu có sẵn, thêm tiếng trầm. App tự tính, không dùng bộ lọc của máy. |
-| Panoramic Sound | Hay nhất khi dùng tai nghe | Bật sẵn ở chế độ Auto: tai nghe dùng Panorama, loa hoặc máy yếu dùng Wide. Thiết bị Bluetooth thì đoán theo tên. Tự chọn được Wide, Panorama hoặc 8D Audio, chỉnh được độ rộng. Dùng số đo tai MIT KEMAR. |
+| Panoramic Sound | Hay nhất khi dùng tai nghe | Bật sẵn ở chế độ Auto: tai nghe dùng Panorama, loa hoặc máy yếu dùng Wide. Thiết bị Bluetooth thì đoán theo tên. Tự chọn được Wide, Panorama hoặc 8D Audio, chỉnh được độ rộng, giữ nút để so với tiếng gốc. Máy có sẵn hiệu ứng riêng như Dolby Atmos thì chỉ nên bật một bên. Dùng số đo tai MIT KEMAR. |
 | Tốc độ, Pitch | | Từ 0,5 tới 2 lần, từ -12 tới +12 nửa cung. |
 
 Bit-perfect không chạy được với bài có tần số mà DAC không nhận. Khi đó app tự phát theo cách thường.

@@ -15,6 +15,10 @@ internal class SpatialEffect(
     private val builder: Executor,
     private val prefs: () -> AudioPrefs,
     private val auto: () -> SpatialMode = { SpatialMode.WIDE },
+    /** Đang giữ nút nghe tiếng gốc để so. */
+    private val original: () -> Boolean = { false },
+    /** Báo chế độ thật sự đang áp lên nhạc. */
+    private val onRunning: (SpatialMode) -> Unit = {},
 ) {
     private data class Wish(val rate: Int, val mode: SpatialMode, val depth: Int)
 
@@ -39,14 +43,27 @@ internal class SpatialEffect(
         }
         if (now.spatialActive == SpatialMode.OFF && engine == null) return
         val engine = engine ?: SpaceEngine(sampleRate, clock).also { engine = it }
-        val next = Wish(sampleRate, now.spatialActive.let { if (it == SpatialMode.AUTO) auto() else it }, now.spatialDepth)
+        val mode = when {
+            original() -> SpatialMode.OFF
+            now.spatialActive == SpatialMode.AUTO -> auto()
+            else -> now.spatialActive
+        }
+        val next = Wish(sampleRate, mode, now.spatialDepth)
         if (next != wish) {
             wish = next
-            if (next.mode == SpatialMode.OFF) engine.use(null) else builder.execute { build(next) }
+            if (next.mode == SpatialMode.OFF) {
+                engine.use(null)
+                onRunning(SpatialMode.OFF)
+            } else {
+                builder.execute { build(next) }
+            }
         }
         ready?.let {
             ready = null
-            if (it.wish == next) engine.use(it.space)
+            if (it.wish == next) {
+                engine.use(it.space)
+                onRunning(next.mode)
+            }
         }
         engine.process(data, frames)
     }

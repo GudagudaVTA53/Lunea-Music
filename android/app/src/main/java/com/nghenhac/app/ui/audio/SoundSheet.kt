@@ -1,5 +1,12 @@
 package com.nghenhac.app.ui.audio
 
+import android.content.Intent
+import android.media.audiofx.AudioEffect
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -19,7 +27,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -27,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nghenhac.app.appContainer
 import com.nghenhac.app.data.settings.SpatialMode
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,13 +127,22 @@ internal fun SoundControls() {
             },
             valueRange = 10f..100f,
         )
-        val best by LocalContext.current.appContainer.autoSpatial.mode.collectAsStateWithLifecycle()
+        val container = LocalContext.current.appContainer
+        val best by container.autoSpatial.mode.collectAsStateWithLifecycle()
+        val running by container.audioState.spatial.collectAsStateWithLifecycle()
+        val output by container.audioState.output.collectAsStateWithLifecycle()
         Text(
-            if (prefs.spatialActive == SpatialMode.AUTO) "Đang dùng ${best.label}, tự đổi theo tai nghe và loa" else "Nghe rõ nhất bằng tai nghe",
+            when {
+                output != null && running != SpatialMode.OFF -> "Đang chạy ${running.label}"
+                prefs.spatialActive == SpatialMode.AUTO -> "Auto chọn ${best.label} cho thiết bị này"
+                else -> "Phát nhạc để nghe thử"
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Compare(container.audioState.original)
     }
+    if (open) SystemEffect { settings.update { it.copy(spatial = SpatialMode.OFF) } }
 
     Heading("Crossfade", if (prefs.crossfadeActive == 0) "Tắt" else "${prefs.crossfadeActive} giây")
     Slider(
@@ -133,6 +154,37 @@ internal fun SoundControls() {
         valueRange = 0f..12f,
         enabled = open,
     )
+}
+
+/** Giữ để nghe tiếng gốc, thả ra là có lại Panoramic Sound. */
+@Composable
+private fun Compare(original: MutableStateFlow<Boolean>) {
+    val touch = remember { MutableInteractionSource() }
+    val held by touch.collectIsPressedAsState()
+    LaunchedEffect(held) { original.value = held }
+    DisposableEffect(Unit) { onDispose { original.value = false } }
+    FilledTonalButton(onClick = {}, interactionSource = touch, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Text(if (held) "Đang nghe tiếng gốc" else "Giữ để so với tiếng gốc")
+    }
+}
+
+/** Nhường cho hiệu ứng có sẵn của máy (Dolby Atmos...): tắt của app rồi mở bảng của máy. */
+@Composable
+private fun SystemEffect(onUse: () -> Unit) {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+    TextButton(
+        onClick = {
+            onUse()
+            val panel = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+                .putExtra(AudioEffect.EXTRA_AUDIO_SESSION, context.appContainer.audioState.session)
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
+            runCatching { launcher.launch(panel) }
+                .recoverCatching { launcher.launch(Intent(Settings.ACTION_SOUND_SETTINGS)) }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { Text("Tắt của app, dùng hiệu ứng của máy") }
 }
 
 @Composable
