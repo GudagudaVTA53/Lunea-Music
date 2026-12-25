@@ -27,7 +27,7 @@ internal class Punch(rate: Int) {
         fun step(level: Double): Double {
             fast = if (level > fast) level else fast + (level - fast) * fall
             slow += (fast - slow) * (if (fast > slow) rise else sink)
-            val now = if (fast > 0.01) (fast / (slow + 1e-4) - 1).coerceIn(0.0, 1.0) else 0.0
+            val now = if (fast > 0.01) (fast / (slow + 1e-4) - STEADY).coerceIn(0.0, 1.0) else 0.0
             size += (now - size) * soft
             return size
         }
@@ -38,8 +38,12 @@ internal class Punch(rate: Int) {
     private val voice = Biquad().pass(2400.0, 0.7, rate)
     private val kicks = Hits(rate)
     private val snaps = Hits(rate)
-    private val deep = Limiter(rate, LOW_CEILING, Double.POSITIVE_INFINITY)
-    private val rest = Limiter(rate, REST_CEILING, Double.POSITIVE_INFINITY)
+    private val deep = Limiter(rate, LOW_CEILING, Double.POSITIVE_INFINITY, LOW_AHEAD)
+    private val rest = Limiter(rate, REST_CEILING, Double.POSITIVE_INFINITY, REST_AHEAD)
+
+    /** Tiếng trầm ra chậm hơn nên phần còn lại phải chờ. */
+    private val line = FloatArray((deep.wait - rest.wait) * 2)
+    private var at = 0
     private val part = FloatArray(2)
     private val ease = ease(0.03, rate)
     private var want = 0.0
@@ -83,6 +87,13 @@ internal class Punch(rate: Int) {
         }
         deep.step(part, 0)
         rest.step(data, i)
+        val x = line[at]
+        val y = line[at + 1]
+        line[at] = data[i]
+        line[at + 1] = data[i + 1]
+        data[i] = x
+        data[i + 1] = y
+        at = (at + 2) % line.size
         if (part[0] != 0f || part[1] != 0f) {
             data[i] += part[0]
             data[i + 1] += part[1]
@@ -95,13 +106,20 @@ internal class Punch(rate: Int) {
         voice.clear()
         deep.reset()
         rest.reset()
+        line.fill(0f)
     }
 
     private companion object {
         const val LOW_HZ = 130.0
-        const val KICK = 0.6
+        /** Nốt ngân tự dao động chừng này, vượt lên nữa mới là cú gõ. */
+        const val STEADY = 1.2
+        const val KICK = 0.75
         const val SNAP = 0.35
         const val VOICE = 0.55
+
+        /** Nửa bước sóng của nốt trầm nhất, để Limiter đứng yên trong từng bước sóng và không gây rè. */
+        const val LOW_AHEAD = 0.012
+        const val REST_AHEAD = 0.004
         const val LOW_CEILING = 0.82
         const val REST_CEILING = 0.88
 

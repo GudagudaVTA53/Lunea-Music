@@ -1,5 +1,9 @@
 # Lịch sử cập nhật
 
+## v2.0 (26/12/2026)
+- Panoramic Sound dựng lại từ đầu, cả trên Android và Windows: app tách giọng hát, nhạc cụ hai bên và tiếng vang của bài rồi đặt từng phần riêng. Giọng hát rõ và ít bị vang phủ lên hơn, nhạc vẫn rộng ra hai bên.
+- Punch sạch hơn: bass ngân dài ít bị rè, nhạc vẫn to như trước.
+
 ## v1.9 (25/12/2026)
 - Punch: trầm sâu hơn, nhịp chắc hơn, giọng hát rõ ở giữa và nhạc to hơn. Bật sẵn, tắt được trong mục Âm thanh, có cả trên Android và Windows.
 - Panorama và Wide vẫn rộng như cũ nhưng giọng hát không còn bị lùi ra sau.

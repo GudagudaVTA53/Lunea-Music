@@ -14,7 +14,7 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
     private val half = block
     private val fft = Fft(n)
     private val slots = ceil(SpaceDesign.TAIL_SECONDS * rate / block).toInt()
-    private val heard = List(slots) { List(2) { Wave(half + 1) } }
+    private val heard = List(slots) { List(7) { Wave(half + 1) } }
     private var slot = 0
     private val input = List(2) { FloatArray(n) }
     private val output = List(2) { FloatArray(block) }
@@ -22,6 +22,12 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
     private val im = FloatArray(n)
     private val sum = List(2) { Wave(half + 1) }
     private val path = Wave(half + 1)
+    private val split = Split(rate, block)
+    private val parts = List(3) { FloatArray(n) }
+
+    /** Bài hát chờ bộ tách làm xong để mọi phần ra cùng lúc. */
+    private val line = List(2) { FloatArray(block * Split.LATE) }
+    private val fresh = FloatArray(block)
     private val flat = Space(
         room = List(4) { i -> listOf(Wave(half + 1).also { if (i == 0 || i == 3) it.re.fill(1f) }) },
         near = null,
@@ -40,7 +46,8 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
 
     fun reset() {
         heard.forEach { pair -> pair.forEach(Wave::clear) }
-        input.forEach { it.fill(0f) }
+        (input + parts + line).forEach { it.fill(0f) }
+        split.reset()
         output.forEach { it.fill(0f) }
         at = 0
     }
@@ -68,20 +75,44 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
     }
 
     private fun turn() {
+        split.turn(input[0], input[1], block)
+        split.center.copyInto(parts[0], block)
+        split.air[0].copyInto(parts[1], block)
+        split.air[1].copyInto(parts[2], block)
+        for (c in 0 until 2) {
+            input[c].copyInto(fresh, 0, block, n)
+            line[c].copyInto(input[c], block, 0, block)
+            line[c].copyInto(line[c], 0, block, line[c].size)
+            fresh.copyInto(line[c], line[c].size - block)
+        }
+        val all = heard[slot]
+        val middle = all[MIDDLE]
         input[0].copyInto(re)
         input[1].copyInto(im)
+        pair(all[LEFT], all[LEFT + 1])
+        parts[0].copyInto(re)
+        im.fill(0f)
         fft.run(re, im)
-        val (l, r) = heard[slot]
-        for (k in 0..half) {
-            val j = (n - k) and (n - 1)
-            l.re[k] = (re[k] + re[j]) / 2
-            l.im[k] = (im[k] - im[j]) / 2
-            r.re[k] = (im[k] + im[j]) / 2
-            r.im[k] = (re[j] - re[k]) / 2
-        }
+        re.copyInto(middle.re, 0, 0, half + 1)
+        im.copyInto(middle.im, 0, 0, half + 1)
+        parts[1].copyInto(re)
+        parts[2].copyInto(im)
+        pair(all[AIR], all[AIR + 1])
         val was = now
         next?.let { now = it }
         next = null
+        now?.tail?.let {
+            val (bySide, byMiddle, byAir) = checkNotNull(now).send.map { it.toFloat() }
+            for (c in 0 until 2) {
+                val to = all[SEND + c]
+                val side = all[LEFT + c]
+                val air = all[AIR + c]
+                for (k in 0..half) {
+                    to.re[k] = side.re[k] * bySide + middle.re[k] * byMiddle + air.re[k] * byAir
+                    to.im[k] = side.im[k] * bySide + middle.im[k] * byMiddle + air.im[k] * byAir
+                }
+            }
+        }
         val before = clock.angle
         val orbiting = now?.near != null
         if (orbiting) clock.angle = (before + 2 * PI * block / (rate * ORBIT_SECONDS)) % (2 * PI)
@@ -103,18 +134,35 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
             output[1][i] += im[block + i] * fade
         }
         input.forEach { it.copyInto(it, 0, block, n) }
+        parts.forEach { it.copyInto(it, 0, block, n) }
         slot = (slot + 1) % slots
+    }
+
+    /** Phổ của hai kênh cùng đi qua một phép biến đổi. */
+    private fun pair(l: Wave, r: Wave) {
+        fft.run(re, im)
+        for (k in 0..half) {
+            val j = (n - k) and (n - 1)
+            l.re[k] = (re[k] + re[j]) / 2
+            l.im[k] = (im[k] - im[j]) / 2
+            r.re[k] = (im[k] + im[j]) / 2
+            r.im[k] = (re[j] - re[k]) / 2
+        }
+    }
+
+    private fun through(filters: List<List<Wave>>, first: Int) {
+        for (p in filters[0].indices) {
+            val from = heard[(slot - p + slots) % slots]
+            for (i in filters.indices) mix(from[first + i / 2], filters[i][p], sum[i % 2])
+        }
     }
 
     private fun gather(space: Space, angle: Double) {
         sum.forEach(Wave::clear)
-        for (p in space.room[0].indices) {
-            val (l, r) = heard[(slot - p + slots) % slots]
-            mix(l, space.room[0][p], sum[0])
-            mix(l, space.room[1][p], sum[1])
-            mix(r, space.room[2][p], sum[0])
-            mix(r, space.room[3][p], sum[1])
-        }
+        space.room?.let { through(it, LEFT) }
+        space.center?.let { through(it, MIDDLE) }
+        space.air?.let { through(it, AIR) }
+        space.tail?.let { through(it, SEND) }
         if (space.near != null && space.far != null) {
             val (l, r) = heard[slot]
             val spread = SpaceDesign.SPREAD * PI / 180
@@ -179,5 +227,11 @@ internal class SpaceEngine(private val rate: Int, private val clock: OrbitClock)
 
     private companion object {
         const val ORBIT_SECONDS = 12.0
+
+        /** Chỗ của từng phần trong [heard]; bên phải nằm ngay sau bên trái. */
+        const val LEFT = 0
+        const val MIDDLE = 2
+        const val AIR = 3
+        const val SEND = 5
     }
 }

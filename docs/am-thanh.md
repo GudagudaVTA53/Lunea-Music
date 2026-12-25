@@ -50,8 +50,11 @@ Ví dụ "FLAC · 24-bit · 96 kHz", "MP3 · 320 kbps · 44,1 kHz". Bấm vào �
 - Chuyển bài liền mạch (gapless): cả hàng chờ nằm trong một trình phát, Media3 tự lo.
 
 - Thứ tự xử lý: Smart EQ, Volume Leveler và AutoEQ (`SmartEngine`) → ReplayGain → Equalizer → Panoramic Sound → Punch → Limiter. Bản PC dùng cùng thuật toán.
+- Panorama và Wide tách bài theo từng tần số (`Split`): phần giống nhau ở hai kênh là giọng hát và những gì ở giữa, phần không liên quan nhau là tiếng vang, còn lại là nhạc cụ hai bên. Mỗi phần có bộ lọc riêng, cộng lại vẫn đúng bằng bài gốc. Tách không tuyệt đối: nhạc cụ nằm ở giữa cũng đi cùng giọng hát.
+- Panoramic Sound và Punch làm tiếng ra trễ khoảng 0,06 giây, xem video cũng trễ chừng đó.
 - Limiter nhìn trước 3 mili giây, đo cả đỉnh nằm giữa hai mẫu và giữ dưới -1 dB, chừa chỗ cho codec Bluetooth.
 - Tắt hết hiệu ứng thì âm thanh đi thẳng, không qua Limiter. Đang phát mà tắt thì có hiệu lực hoàn toàn từ lần tua hoặc phát lại.
+- Punch chia trầm ở 130 Hz. Limiter của phần trầm nhìn trước 12 mili giây để không gây rè khi bass ngân dài.
 - Punch đánh đổi một phần dải động lấy độ to. Muốn tiếng ít bị ép nhất thì tắt Punch.
 - Media3 đệm sẵn nửa giây âm thanh đã xử lý. Khi đang mở mục Âm thanh hoặc Equalizer, app hạ xuống khoảng 0,12 giây để bấm là nghe khác ngay. Bluetooth vẫn có độ trễ riêng.
 

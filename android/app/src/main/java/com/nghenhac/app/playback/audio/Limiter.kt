@@ -14,11 +14,13 @@ import kotlin.math.sin
  * Nốt gõ ngắn thì nhả nhanh, đoạn to kéo dài thì giữ đều để tiếng không phập phồng.
  * Phải giống App/src/core/space/limiter.ts của bản PC.
  */
-internal class Limiter(rate: Int, private val ceiling: Double = CEILING, private val near: Double = NEAR) {
+internal class Limiter(rate: Int, private val ceiling: Double = CEILING, private val near: Double = NEAR, ahead: Double = 0.003) {
     /** Cho qua hết, chỉ giữ độ trễ. */
     var open = false
-    private val size = (rate * 0.003).roundToInt()
-    private val wait = size + LAG
+    private val size = (rate * ahead).roundToInt()
+
+    /** Tiếng ra trễ bấy nhiêu mẫu. */
+    val wait = size + LAG
     private val left = FloatArray(wait)
     private val right = FloatArray(wait)
     private val gains = FloatArray(size) { 1f }
